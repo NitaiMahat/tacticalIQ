@@ -177,3 +177,37 @@ Objective: quantify stochastic degradation-seed variance across 5 seeds (`[42, 4
   - Nuance: `full_raw GMM ARI` `edge_22m` (`0.238`) sits slightly above `rand_30` (`0.226 ± 0.007`, `+1.9 SD`), while `edge_18m` drops to `0.061`.
   - Role flips: `28.18%` vs `25.17 ± 0.20%` (`+15.3 SD`); `||Δc||₂` mean `3.89` vs `3.55 ± 0.02 m` (`+15.3 SD`), p95 `10.32` vs `8.18 ± 0.08 m` (`+25.3 SD`).
 - Updated `docs/paper_draft.md` (Section `4.6` + Limitations) and `PROJECT_STATUS.md`. Note: CIs capture masking-seed variance on fixed `G1+G2` models and held-out `G3`, not match-sampling or initialization variance. No commits or pushes performed.
+
+## 2026-12-22 — Phase 8: SkillCorner Open Data acquisition, MIT license check & audit
+
+Objective: verify `SkillCorner/opendata` licensing and file structure, acquire 3 representative matches with LFS SHA-256 verification, audit native broadcast partial observability and `is_detected` provenance, and propose a minimal `DEC-008` adapter contract (no adapter implemented yet).
+
+- Verified `SkillCorner/opendata` (`4340d274572876239c154c90bc507a9b3250a656`): **MIT License**, `20` 2024/2025 A-League matches in `data/matches.json`, 10 Hz `tracking_extrapolated.jsonl` hosted via Git LFS (`media.githubusercontent.com`).
+- Created `scripts/download_skillcorner.py` and downloaded `1996435` (`84.53 MiB`), `2015213` (`97.30 MiB`), and `2017461` (`85.40 MiB`) plus metadata/events into gitignored `data/raw/skillcorner/`; all LFS SHA-256 and byte sizes verified.
+- Created `scripts/audit_skillcorner.py` → `reports/data_audit/skillcorner_audit.json` and wrote `reports/data_audit/skillcorner_audit.md`:
+  - `2015213` pitch is `106.0 × 68.0 m` (`1996435` & `2017461` are `105.0 × 68.0 m`). Coordinate axes match `metric_center` (`origin="center"`, `+x` right, `+y` up) verified by GK period flips and `y_top_left > y_bottom_left` on `100%` of camera-present frames.
+  - `12.1%–18.3%` of populated frames lack `image_corners_projection` (`98.85%–99.97%` extrapolated camera-cut/replay frames). On camera-present frames, `25.13%–38.69%` of player-frames are extrapolated, `74.1%–93.7%` of team-frames have `< 10` detected outfield players (mean `6.52–8.00`), and the perspective trapezoid (`top 63.6–70.6 m` vs `bottom 14.2–23.5 m`) produces a `+1.75` to `+2.95 pp` near-side (`y<0`) extrapolation asymmetry.
+  - Ball in-period: `18.96%–30.88%` missing, `14.59%–19.89%` extrapolated, `54.53%–61.14%` detected.
+- Proposed minimal `load_skillcorner_match` contract (`detected_only` default mapping `is_detected=False` to `MISSING` / `NaN`, with optional companion `SkillCornerExtras` for extrapolated coords + `camera_polygon [T, 4, 2]`). Updated `PROJECT_STATUS.md`. No commits or pushes performed; adapter implementation deferred pending review.
+
+## 2026-12-22 — Phase 8.5: SkillCorner loader & real camera-polygon replay onto Metrica G3
+
+Objective: implement `src/tactiq/loading/skillcorner.py` with the approved `SkillCornerExtras` contract, add unit/integration tests, and replay `102,919` real SkillCorner broadcast camera trapezoids onto frozen `G1+G2 → unseen G3 EPTS` vs. matched-rate symmetric edge (`|y|>14.902 m`) and random dropout.
+
+- Implemented `src/tactiq/loading/skillcorner.py` (exported from `tactiq.loading`): strictly separates `is_detected=True` (`OBSERVED`) from `is_detected=False` (`NaN`/`MISSING` in `TrackingData`, preserved in `SkillCornerExtras` as `EstimateSource.EXTRAPOLATED`), maps `playing_time` → `CONFIRMED_ACTIVE`/`CONFIRMED_INACTIVE` (`UNKNOWN` if missing), stores read-only `camera_polygon [T, 4, 2]`, `camera_present [T]`, and `ball_z`.
+- Added `tests/test_skillcorner.py` (synthetic contract tests + real `1996435` integration test).
+- Created `scripts/run_phase8_camera_polygon_replay.py` → `reports/phase8_camera_polygon_replay.json` (`65.8 s`, 5 seeds `[42..46]`). Caught and tracked unrotated `dy_world_bias_m` so Period 2's 180° attacking flip does not cancel near-side camera drift.
+- Key findings at matched `42.45%` drop (near `y<0`: `52.02%`, far `y≥0`: `32.92%`):
+  - `KM ARI`: `full_raw` `0.226 ± 0.006` (edge `0.209`, rand `0.380 ± 0.003`); `shape_only` `0.173 ± 0.006` (edge `0.183`, rand `0.370 ± 0.004`).
+  - Centroid shift: **`dy_world = +3.26 ± 0.10 m`** (vs oriented `dy_b = -0.04 m`), `dx_b = +0.85 ± 0.04 m`, **`||Δc||₂ = 9.00 ± 0.09 m` (`p95 = 20.80 ± 0.17 m`)** vs edge `6.46 m` (`p95 14.01 m`) and rand `4.82 m` (`p95 11.04 m`).
+  - Role flips: `40.91 ± 0.51%` vs edge `44.43%` and rand `32.64 ± 0.45%`.
+  - OOD AUROC: `H` `0.569 / 0.477` (`dH = -0.063 / -0.138`), `dM_min` `0.698 / 0.667`, `missing_count` `0.748 / 0.710`.
+- Updated `PROJECT_STATUS.md`. Caveat: cross-match polygon replay produces higher dropout (`42.45%`) than native SkillCorner camera-present frames (`25.1–38.7%`) due to uncoupled operator framing anticipation. No commits or pushes performed.
+
+## 2026-12-22 — Phase 8.6: real camera-polygon figure & paper draft integration
+
+Objective: generate a publication-ready 3-panel figure (`fig5`) from `reports/phase8_camera_polygon_replay.json` and integrate Phases 8–8.5 into `docs/paper_draft.md`.
+
+- Created `scripts/plot_phase8_figure.py` (Okabe-Ito palette matching `fig1–fig4`, 300 dpi) and generated `reports/figures/phase8/fig5_real_camera_polygon_replay.png` (`317.9 KiB`): Panel A (`KM ARI`, `full_raw` & `shape_only`), Panel B (`dy_world` bias vs. `||Δc||₂` p95 in meters), Panel C (still-observed Hungarian role flip rate %). Visually inspected via `read_file` with zero label overlap.
+- Updated `docs/paper_draft.md` (status `Phases 0–8.6`) with Section `4.7`, both compact comparison tables, link to `fig5_real_camera_polygon_replay.png`, Period 2 `dy_world` (`+3.26 m`) vs. oriented `dy` (`-0.04 m`) insight, and uncoupled panning-anticipation caveat (`42.45%` replayed vs. `25.13%–38.69%` native).
+- Updated `PROJECT_STATUS.md`. No commits or pushes performed; deep learning remains deferred.

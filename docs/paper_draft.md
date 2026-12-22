@@ -1,6 +1,6 @@
 # Uncertainty-Aware Tactical Pattern Discovery Under Partial Observability: A Classical Baseline Study on Football Tracking Data
 
-> **Status:** Early research draft skeleton (Phases 0–7 complete on 3 Metrica Sports matches). Primary-literature review and multi-competition validation remain open. All numbers below come directly from verified repository outputs.
+> **Status:** Early research draft skeleton (Phases 0–8.6 complete across 3 Metrica Sports matches + 3 MIT-licensed SkillCorner Open Data broadcast matches). Primary-literature review and multi-competition validation remain open. All numbers below come directly from verified repository outputs.
 
 ## Abstract
 
@@ -179,6 +179,39 @@ Source: [`reports/phase7_multiseed_ci.json`](../reports/phase7_multiseed_ci.json
 | `edge_18m` (`det`) | `32.82` | `5.46` | `12.49` | `37.93` |
 
 **Headline separation (`edge_22m` vs `rand_30` 95% Student-*t* CI, `df = 4`):** `KM ARI` (`full_raw`: `0.429` vs `0.488 ± 0.006 [0.481, 0.495]`, `-10.1 SD`; `shape_only`: `0.416` vs `0.491 ± 0.006 [0.484, 0.498]`, `-13.2 SD`), `shape_only` `GMM ARI` (`0.171` vs `0.261 ± 0.005 [0.255, 0.268]`, `-17.1 SD`), role flips (`28.18%` vs `25.17 ± 0.20% [24.93, 25.42]`, `+15.3 SD`), `||Δc||₂` mean (`3.89` vs `3.55 ± 0.02 m`, `+15.3 SD`), and `||Δc||₂` p95 (`10.32` vs `8.18 ± 0.08 m`, `+25.3 SD`) all fall well outside seed variance. *Nuance:* on `full_raw` **GMM** ARI specifically, `edge_22m` (`0.238`) sits slightly above `rand_30` (`0.226 ± 0.007 [0.218, 0.234]`, `+1.9 SD`); at `edge_18m` (`32.8%` drop), `full_raw` GMM collapses to `0.061`. *(Note: these intervals measure masking-seed variance on fixed `G1+G2` models and one held-out match `G3`, not match-sampling or initialization variance.)*
+
+### 4.7 Real broadcast partial observability & camera-polygon replay (Phases 8–8.6)
+
+Sources: [`reports/data_audit/skillcorner_audit.md`](../reports/data_audit/skillcorner_audit.md), [`reports/phase8_camera_polygon_replay.json`](../reports/phase8_camera_polygon_replay.json), and [`fig5_real_camera_polygon_replay.png`](../reports/figures/phase8/fig5_real_camera_polygon_replay.png).
+
+**Phase 8 — SkillCorner Open Data audit (3 MIT-licensed A-League matches, commit `4340d274572876239c154c90bc507a9b3250a656`):**
+We fetched 3 `10 Hz` broadcast-tracking matches (`1996435`: `105×68 m`, `2015213`: **`106×68 m`**, `2017461`: `105×68 m`) with LFS SHA-256 verification. Empirical GK period flips and `y_top_left > y_bottom_left` on `100%` of camera-present frames confirm direct alignment with `metric_center` (`origin="center"`, `+x` right, `+y` up). Three structural findings characterize real broadcast missingness:
+
+- **Camera-cut trap:** `12.1%–18.3%` of *populated* tracking frames (`5,270–8,869` per match) lack `image_corners_projection` and are `98.85%–99.97%` extrapolated (replays/cuts), inflating naive extrapolation rates from `25.13%–38.69%` to `34.20%–48.84%`.
+- **High native missingness during play:** Even restricted to `camera_present` frames, **`74.1%–93.7%`** of team-frames have `< 10` detected outfield players (mean `6.52–8.00`), with gap lengths median `3.3–4.1 s`, p95 `20.5–23.8 s`, max `128.5–210.0 s` inside `playing_time`. Ball in-period is `18.96%–30.88%` missing, `14.59%–19.89%` extrapolated, and `54.53%–61.14%` detected.
+- **Perspective-trapezoid asymmetry:** The broadcast frustum is far narrower in the foreground (`bottom = 14.2–23.5 m` vs. `top = 63.6–70.6 m`), creating a consistent near-side (`y < 0`) vs. far-side (`y ≥ 0`) extrapolation gap (`+1.75` to `+2.95 pp` across all 3 matches).
+
+**Phase 8.5 — `SkillCornerExtras` adapter & real polygon replay (`G1+G2 → unseen G3 EPTS`):**
+`load_skillcorner_match(mode="detected_only")` enforces `DEC-008` provenance by masking `is_detected=False` to `NaN`/`MISSING` in `TrackingData`, isolating extrapolated coordinates inside read-only `SkillCornerExtras` (`EstimateSource.EXTRAPOLATED`), and mapping authoritative `playing_time` to `CONFIRMED_ACTIVE`/`CONFIRMED_INACTIVE`. We replayed **`102,919`** real camera-present, ball-observed SkillCorner trapezoids (`1996435`: `34,692`, `2015213`: `36,519`, `2017461`: `31,708`) ball-`x`-anchored across `5` seeds (`[42..46]`) onto unseen Metrica `G3`, matching dropout rate against deterministic symmetric edge (`|y| > 14.902 m`) and uniform random dropout (`p = 0.4245`):
+
+| Variant | Condition | Drop % | `KM ARI` | `GMM ARI` | `dH` | `dM_min` | `AUROC(H)` | `AUROC(dM_min)` | `AUROC(miss)` |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `full_raw` | `camera_polygon` | `42.45 ± 0.40` | `0.226 ± 0.006` | `0.169 ± 0.003` | `-0.063 ± 0.001` | `5.66 ± 0.04` | `0.569 ± 0.007` | `0.698 ± 0.005` | `0.748 ± 0.004` |
+| `full_raw` | `edge_matched` (`det`) | `42.44` | `0.209` | `0.002` | `-0.166` | `7.16` | `0.499` | `0.711` | `0.752` |
+| `full_raw` | `random_matched` | `42.49 ± 0.07` | `0.380 ± 0.003` | `0.124 ± 0.004` | `-0.093 ± 0.004` | `7.06 ± 0.04` | `0.586 ± 0.005` | `0.604 ± 0.006` | `0.662 ± 0.005` |
+| `shape_only` | `camera_polygon` | `42.45 ± 0.40` | `0.173 ± 0.006` | `0.137 ± 0.002` | `-0.138 ± 0.005` | `5.55 ± 0.04` | `0.477 ± 0.007` | `0.667 ± 0.004` | `0.710 ± 0.004` |
+| `shape_only` | `edge_matched` (`det`) | `42.44` | `0.183` | `0.088` | `-0.270` | `6.84` | `0.429` | `0.715` | `0.772` |
+| `shape_only` | `random_matched` | `42.49 ± 0.07` | `0.370 ± 0.004` | `0.168 ± 0.003` | `-0.211 ± 0.002` | `7.12 ± 0.03` | `0.547 ± 0.006` | `0.578 ± 0.007` | `0.645 ± 0.006` |
+
+| Condition | `dx` bias (m) | Oriented `dy` (m) | World `dy_world` (m) | `\|\|Δc\|\|₂` mean (m) | `\|\|Δc\|\|₂` p95 (m) | Role Flip Rate (%) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `camera_polygon` | `+0.85 ± 0.04` | `-0.04 ± 0.05` | **`+3.26 ± 0.10`** | **`9.00 ± 0.09`** | **`20.80 ± 0.17`** | **`40.91 ± 0.51`** |
+| `edge_matched` (`det`) | `-0.51` | `-0.08` | `+0.23` | `6.46` | `14.01` | `44.43` |
+| `random_matched` | `+0.03 ± 0.02` | `-0.01 ± 0.03` | `+0.03 ± 0.02` | `4.82 ± 0.02` | `11.04 ± 0.11` | `32.64 ± 0.45` |
+
+- **Real trapezoids confirm `H4` and `H6`:** On `KM ARI`, real broadcast polygons (`0.226` / `0.173`) land near worst-case symmetric edge (`0.209` / `0.183`) and far below matched random (`0.380` / `0.370`). GMM entropy *drops* (`dH = -0.063` / `-0.138`) with weak/inverted `AUROC(H)` (`0.569` / `0.477`), whereas `dM_min` (`0.698` / `0.667`) and `missing_count` (`0.748` / `0.710`) maintain separation.
+- **Period 2 `dy_world` vs. oriented `dy` insight:** Because the near sideline (`y < 0`) loses `52.02%` of players vs. `32.92%` far (`y ≥ 0`), the true centroid drifts sharply away from the camera (**`dy_world = +3.26 ± 0.10 m`**). Attacking-direction normalization rotates Period 2 `-x` teams by `180°`, hiding this systematic camera bias in oriented `dy` (`-0.04 ± 0.05 m`) even while `||Δc||₂` p95 spikes to **`20.80 ± 0.17 m`** (`1.87×` random, `1.39×` symmetric edge).
+- **Methodological caveat (panning anticipation):** Uncoupled cross-match polygon replay produces higher dropout (`42.45%`) than SkillCorner's native camera-present rate (`25.13%–38.69%`), because random pairing omits human/operator framing anticipation (and `32%` missing-ball frames in `G3` fall back to team centroid `x`).
 
 ## 5. Limitations & Epistemic Distinctions
 

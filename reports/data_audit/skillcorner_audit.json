@@ -1,0 +1,670 @@
+{
+  "repo": "SkillCorner/opendata",
+  "pinned_commit": "4340d274572876239c154c90bc507a9b3250a656",
+  "license": "MIT",
+  "matches": [
+    {
+      "match_id": 1996435,
+      "fixture": "Sydney FC vs Adelaide United",
+      "date_time": "2025-02-01T06:00:00Z",
+      "checksums_verified": true,
+      "pitch_length_m": 105.0,
+      "pitch_width_m": 68.0,
+      "home_team_side": [
+        "left_to_right",
+        "right_to_left"
+      ],
+      "sampling_rate_hz": 10.0,
+      "dominant_dt_s": 0.1,
+      "dt_counts": {
+        "0.1": 57600
+      },
+      "n_jsonl_lines": 57621,
+      "n_in_period_frames": 57602,
+      "n_empty_in_period_frames": 14071,
+      "n_populated_frames": 43531,
+      "n_duplicate_frame_ids": 0,
+      "period_counts": {
+        "None": 19,
+        "1": 28011,
+        "2": 29591
+      },
+      "period_frame_bounds": {
+        "1": [
+          10,
+          28020
+        ],
+        "2": [
+          28030,
+          57620
+        ]
+      },
+      "n_cam_poly_present_in_period": 38270,
+      "cam_poly_pct_in_period": 66.43866532412069,
+      "cam_y_top_gt_bottom_frames": 38270,
+      "cam_y_top_le_bottom_frames": 0,
+      "declared_players": 36,
+      "declared_gk_count": 2,
+      "players_missing_playing_time": 6,
+      "unknown_player_ids_in_tracking": 0,
+      "outside_playing_time_obs": 0,
+      "det_flag_values_player": {
+        "False": 327537,
+        "True": 630145
+      },
+      "det_flag_values_ball": {
+        "True": 34701,
+        "False": 8830,
+        "None": 14071
+      },
+      "det_true_none_xy": 0,
+      "det_false_none_xy": 0,
+      "player_extrapolated_rate_pct": 34.20101870975961,
+      "player_xy_bounds_m": {
+        "x_min": -58.17,
+        "x_max": 56.95,
+        "y_min": -38.64,
+        "y_max": 37.78,
+        "oob_detected_player_frames": 3486,
+        "oob_extrapolated_player_frames": 2945
+      },
+      "ball_stats_in_period": {
+        "missing_xy_frames": 14071,
+        "missing_xy_pct": 24.42797125099823,
+        "detected_true_frames": 34701,
+        "detected_true_pct": 60.24269990625325,
+        "extrapolated_false_frames": 8830,
+        "extrapolated_false_pct": 15.329328842748517,
+        "z_present_pct": 75.57202874900177,
+        "x_min": -59.89,
+        "x_max": 60.25,
+        "y_min": -40.08,
+        "y_max": 37.28,
+        "oob_frames": 3895,
+        "missing_gaps": {
+          "n_gaps": 71,
+          "mean_s": 19.81830985915493,
+          "median_s": 16.0,
+          "p95_s": 47.650000000000006,
+          "max_s": 84.80000000000001,
+          "total_frames": 14071,
+          "frac_gaps_ge_1s_pct": 97.1830985915493,
+          "frac_gaps_ge_5s_pct": 97.1830985915493
+        },
+        "extrapolated_gaps": {
+          "n_gaps": 278,
+          "mean_s": 3.176258992805755,
+          "median_s": 2.55,
+          "p95_s": 8.414999999999997,
+          "max_s": 18.0,
+          "total_frames": 8830,
+          "frac_gaps_ge_1s_pct": 78.77697841726618,
+          "frac_gaps_ge_5s_pct": 21.223021582733814
+        }
+      },
+      "counts_per_frame": {
+        "home_total_present": {
+          "min": 11,
+          "p10": 11.0,
+          "median": 11.0,
+          "mean": 11.0,
+          "max": 11,
+          "frac_lt_10_pct": 0.0,
+          "frac_lt_11_pct": 0.0
+        },
+        "away_total_present": {
+          "min": 11,
+          "p10": 11.0,
+          "median": 11.0,
+          "mean": 11.0,
+          "max": 11,
+          "frac_lt_10_pct": 0.0,
+          "frac_lt_11_pct": 0.0
+        },
+        "home_detected_all": {
+          "min": 0,
+          "p10": 0.0,
+          "median": 8.0,
+          "mean": 7.2405412234958995,
+          "max": 11,
+          "frac_lt_10_pct": 72.81018125014359,
+          "frac_lt_11_pct": 97.28928809354254
+        },
+        "away_detected_all": {
+          "min": 0,
+          "p10": 0.0,
+          "median": 8.0,
+          "mean": 7.235234660356987,
+          "max": 11,
+          "frac_lt_10_pct": 70.94484390434404,
+          "frac_lt_11_pct": 95.90866279203325
+        },
+        "home_detected_outfield": {
+          "min": 0,
+          "p10": 0.0,
+          "median": 8.0,
+          "mean": 7.033332567595506,
+          "max": 10,
+          "frac_lt_10_pct": 77.26218097447796,
+          "frac_lt_11_pct": 100.0
+        },
+        "away_detected_outfield": {
+          "min": 0,
+          "p10": 0.0,
+          "median": 8.0,
+          "mean": 6.985343777997289,
+          "max": 10,
+          "frac_lt_10_pct": 78.2453883439388,
+          "frac_lt_11_pct": 100.0
+        }
+      },
+      "spatial_distribution": {
+        "detected": {
+          "count": 630145,
+          "mean_abs_x_m": 22.33106405668547,
+          "mean_abs_y_m": 12.738668528671626,
+          "abs_y_gt_18_pct": 29.080925818660784,
+          "abs_y_gt_22_pct": 19.606122400399908,
+          "abs_y_gt_26_pct": 11.777765434939576,
+          "abs_x_gt_35_pct": 21.615659887803602,
+          "abs_x_gt_40_pct": 12.512040879480118,
+          "central_x35_y18_pct": 52.85910385704877
+        },
+        "extrapolated": {
+          "count": 327537,
+          "mean_abs_x_m": 19.7860651163072,
+          "mean_abs_y_m": 10.037347994272446,
+          "abs_y_gt_18_pct": 19.628011491831458,
+          "abs_y_gt_22_pct": 12.593997014077798,
+          "abs_y_gt_26_pct": 7.1958282575709,
+          "abs_x_gt_35_pct": 20.159859802098694,
+          "abs_x_gt_40_pct": 12.334484348333165,
+          "central_x35_y18_pct": 61.83270897639045
+        },
+        "extrapolation_rate_given_region_pct": {
+          "abs_y_gt_18": 25.97105126019528,
+          "abs_y_gt_22": 25.03079546350965,
+          "abs_y_gt_26": 24.102632278649295,
+          "abs_x_gt_35": 32.64966055349806,
+          "abs_x_gt_40": 33.880111368286876,
+          "central_x35_y18": 37.811745025335405
+        }
+      },
+      "player_extrapolated_gaps_in_pt": {
+        "n_gaps": 5335,
+        "mean_s": 6.139400187441424,
+        "median_s": 3.3000000000000003,
+        "p95_s": 20.8,
+        "max_s": 183.10000000000002,
+        "total_frames": 327537,
+        "frac_gaps_ge_1s_pct": 77.76944704779757,
+        "frac_gaps_ge_5s_pct": 33.70196813495782
+      },
+      "gk_mean_x_orientation_check": {
+        "away_p1": {
+          "n_det": 5968,
+          "mean_x_m": 47.34878686327077
+        },
+        "away_p2": {
+          "n_det": 4910,
+          "mean_x_m": -47.75823828920571
+        },
+        "home_p1": {
+          "n_det": 4745,
+          "mean_x_m": -44.825199157007376
+        },
+        "home_p2": {
+          "n_det": 4275,
+          "mean_x_m": 47.336184795321635
+        }
+      },
+      "companion_csv_rows": {
+        "dynamic_events": 5171,
+        "phases_of_play": 442
+      },
+      "audit_runtime_s": 1.23
+    },
+    {
+      "match_id": 2015213,
+      "fixture": "Western United vs Auckland FC",
+      "date_time": "2025-05-03T08:00:00Z",
+      "checksums_verified": true,
+      "pitch_length_m": 106.0,
+      "pitch_width_m": 68.0,
+      "home_team_side": [
+        "left_to_right",
+        "right_to_left"
+      ],
+      "sampling_rate_hz": 10.0,
+      "dominant_dt_s": 0.1,
+      "dt_counts": {
+        "0.1": 59900
+      },
+      "n_jsonl_lines": 72101,
+      "n_in_period_frames": 59902,
+      "n_empty_in_period_frames": 11360,
+      "n_populated_frames": 48542,
+      "n_duplicate_frame_ids": 0,
+      "period_counts": {
+        "None": 12199,
+        "1": 28831,
+        "2": 31071
+      },
+      "period_frame_bounds": {
+        "1": [
+          2210,
+          31040
+        ],
+        "2": [
+          40280,
+          71350
+        ]
+      },
+      "n_cam_poly_present_in_period": 39588,
+      "cam_poly_pct_in_period": 66.08794364128076,
+      "cam_y_top_gt_bottom_frames": 39588,
+      "cam_y_top_le_bottom_frames": 0,
+      "declared_players": 36,
+      "declared_gk_count": 2,
+      "players_missing_playing_time": 4,
+      "unknown_player_ids_in_tracking": 0,
+      "outside_playing_time_obs": 0,
+      "det_flag_values_player": {
+        "False": 506883,
+        "True": 561041
+      },
+      "det_flag_values_ball": {
+        "False": 11916,
+        "True": 36626,
+        "None": 11360
+      },
+      "det_true_none_xy": 0,
+      "det_false_none_xy": 0,
+      "player_extrapolated_rate_pct": 47.46433266786775,
+      "player_xy_bounds_m": {
+        "x_min": -56.55,
+        "x_max": 56.74,
+        "y_min": -38.82,
+        "y_max": 43.31,
+        "oob_detected_player_frames": 3252,
+        "oob_extrapolated_player_frames": 5076
+      },
+      "ball_stats_in_period": {
+        "missing_xy_frames": 11360,
+        "missing_xy_pct": 18.96430837033822,
+        "detected_true_frames": 36626,
+        "detected_true_pct": 61.14320056091616,
+        "extrapolated_false_frames": 11916,
+        "extrapolated_false_pct": 19.892491068745617,
+        "z_present_pct": 81.03569162966178,
+        "x_min": -56.5,
+        "x_max": 60.74,
+        "y_min": -38.69,
+        "y_max": 37.7,
+        "oob_frames": 7222,
+        "missing_gaps": {
+          "n_gaps": 63,
+          "mean_s": 18.03174603174603,
+          "median_s": 11.9,
+          "p95_s": 54.17999999999999,
+          "max_s": 68.9,
+          "total_frames": 11360,
+          "frac_gaps_ge_1s_pct": 96.82539682539682,
+          "frac_gaps_ge_5s_pct": 96.82539682539682
+        },
+        "extrapolated_gaps": {
+          "n_gaps": 293,
+          "mean_s": 4.066894197952218,
+          "median_s": 3.3000000000000003,
+          "p95_s": 10.419999999999995,
+          "max_s": 23.700000000000003,
+          "total_frames": 11916,
+          "frac_gaps_ge_1s_pct": 82.5938566552901,
+          "frac_gaps_ge_5s_pct": 31.74061433447099
+        }
+      },
+      "counts_per_frame": {
+        "home_total_present": {
+          "min": 11,
+          "p10": 11.0,
+          "median": 11.0,
+          "mean": 11.0,
+          "max": 11,
+          "frac_lt_10_pct": 0.0,
+          "frac_lt_11_pct": 0.0
+        },
+        "away_total_present": {
+          "min": 11,
+          "p10": 11.0,
+          "median": 11.0,
+          "mean": 11.0,
+          "max": 11,
+          "frac_lt_10_pct": 0.0,
+          "frac_lt_11_pct": 0.0
+        },
+        "home_detected_all": {
+          "min": 0,
+          "p10": 0.0,
+          "median": 7.0,
+          "mean": 5.801656297639158,
+          "max": 11,
+          "frac_lt_10_pct": 90.57311194429566,
+          "frac_lt_11_pct": 98.41786494169997
+        },
+        "away_detected_all": {
+          "min": 0,
+          "p10": 0.0,
+          "median": 7.0,
+          "mean": 5.756190515429937,
+          "max": 11,
+          "frac_lt_10_pct": 92.11610564047629,
+          "frac_lt_11_pct": 99.57974537513905
+        },
+        "home_detected_outfield": {
+          "min": 0,
+          "p10": 0.0,
+          "median": 6.0,
+          "mean": 5.61361295373079,
+          "max": 10,
+          "frac_lt_10_pct": 93.31300729265378,
+          "frac_lt_11_pct": 100.0
+        },
+        "away_detected_outfield": {
+          "min": 0,
+          "p10": 0.0,
+          "median": 6.0,
+          "mean": 5.600243088459479,
+          "max": 10,
+          "frac_lt_10_pct": 94.88278192081084,
+          "frac_lt_11_pct": 100.0
+        }
+      },
+      "spatial_distribution": {
+        "detected": {
+          "count": 561041,
+          "mean_abs_x_m": 19.216125452506258,
+          "mean_abs_y_m": 14.232673031025595,
+          "abs_y_gt_18_pct": 35.817524922421,
+          "abs_y_gt_22_pct": 24.445985231025897,
+          "abs_y_gt_26_pct": 14.193615083389627,
+          "abs_x_gt_35_pct": 14.746515851782668,
+          "abs_x_gt_40_pct": 7.847733053377561,
+          "central_x35_y18_pct": 52.00778552726093
+        },
+        "extrapolated": {
+          "count": 506883,
+          "mean_abs_x_m": 19.02954545723585,
+          "mean_abs_y_m": 12.051393950871528,
+          "abs_y_gt_18_pct": 27.517592817277357,
+          "abs_y_gt_22_pct": 18.399512313492465,
+          "abs_y_gt_26_pct": 10.454089010678993,
+          "abs_x_gt_35_pct": 18.062945492352277,
+          "abs_x_gt_40_pct": 10.093848087231176,
+          "central_x35_y18_pct": 56.24098657875683
+        },
+        "extrapolation_rate_given_region_pct": {
+          "abs_y_gt_18": 40.97193867809525,
+          "abs_y_gt_22": 40.476355808624405,
+          "abs_y_gt_26": 39.95566346458355,
+          "abs_x_gt_35": 52.53138411401556,
+          "abs_x_gt_40": 53.74764951204395,
+          "central_x35_y18": 49.41849076293943
+        }
+      },
+      "player_extrapolated_gaps_in_pt": {
+        "n_gaps": 7057,
+        "mean_s": 7.1826980303245005,
+        "median_s": 4.1000000000000005,
+        "p95_s": 23.819999999999983,
+        "max_s": 210.0,
+        "total_frames": 506883,
+        "frac_gaps_ge_1s_pct": 83.81748618393084,
+        "frac_gaps_ge_5s_pct": 43.43205328043078
+      },
+      "gk_mean_x_orientation_check": {
+        "away_p1": {
+          "n_det": 3927,
+          "mean_x_m": 46.15450980392157
+        },
+        "away_p2": {
+          "n_det": 3643,
+          "mean_x_m": -47.279832555586054
+        },
+        "home_p1": {
+          "n_det": 4561,
+          "mean_x_m": -42.91902652926989
+        },
+        "home_p2": {
+          "n_det": 4567,
+          "mean_x_m": 47.27107291438581
+        }
+      },
+      "companion_csv_rows": {
+        "dynamic_events": 4613,
+        "phases_of_play": 490
+      },
+      "audit_runtime_s": 1.41
+    },
+    {
+      "match_id": 2017461,
+      "fixture": "Melbourne V FC vs Auckland FC",
+      "date_time": "2025-05-17T09:35:00Z",
+      "checksums_verified": true,
+      "pitch_length_m": 105.0,
+      "pitch_width_m": 68.0,
+      "home_team_side": [
+        "left_to_right",
+        "right_to_left"
+      ],
+      "sampling_rate_hz": 10.0,
+      "dominant_dt_s": 0.1,
+      "dt_counts": {
+        "0.1": 58450
+      },
+      "n_jsonl_lines": 71451,
+      "n_in_period_frames": 58452,
+      "n_empty_in_period_frames": 18048,
+      "n_populated_frames": 40404,
+      "n_duplicate_frame_ids": 0,
+      "period_counts": {
+        "None": 12999,
+        "1": 27701,
+        "2": 30751
+      },
+      "period_frame_bounds": {
+        "1": [
+          2510,
+          30210
+        ],
+        "2": [
+          39670,
+          70420
+        ]
+      },
+      "n_cam_poly_present_in_period": 33603,
+      "cam_poly_pct_in_period": 57.488195442414295,
+      "cam_y_top_gt_bottom_frames": 33603,
+      "cam_y_top_le_bottom_frames": 0,
+      "declared_players": 36,
+      "declared_gk_count": 2,
+      "players_missing_playing_time": 4,
+      "unknown_player_ids_in_tracking": 0,
+      "outside_playing_time_obs": 0,
+      "det_flag_values_player": {
+        "False": 434173,
+        "True": 454715
+      },
+      "det_flag_values_ball": {
+        "True": 31875,
+        "False": 8529,
+        "None": 18048
+      },
+      "det_true_none_xy": 0,
+      "det_false_none_xy": 0,
+      "player_extrapolated_rate_pct": 48.844511344511346,
+      "player_xy_bounds_m": {
+        "x_min": -60.12,
+        "x_max": 58.94,
+        "y_min": -38.35,
+        "y_max": 40.85,
+        "oob_detected_player_frames": 2155,
+        "oob_extrapolated_player_frames": 3854
+      },
+      "ball_stats_in_period": {
+        "missing_xy_frames": 18048,
+        "missing_xy_pct": 30.87661671114761,
+        "detected_true_frames": 31875,
+        "detected_true_pct": 54.531923629644844,
+        "extrapolated_false_frames": 8529,
+        "extrapolated_false_pct": 14.591459659207556,
+        "z_present_pct": 69.1233832888524,
+        "x_min": -57.39,
+        "x_max": 60.87,
+        "y_min": -38.98,
+        "y_max": 38.26,
+        "oob_frames": 6165,
+        "missing_gaps": {
+          "n_gaps": 75,
+          "mean_s": 24.064,
+          "median_s": 18.3,
+          "p95_s": 56.79,
+          "max_s": 142.4,
+          "total_frames": 18048,
+          "frac_gaps_ge_1s_pct": 98.66666666666667,
+          "frac_gaps_ge_5s_pct": 97.33333333333334
+        },
+        "extrapolated_gaps": {
+          "n_gaps": 261,
+          "mean_s": 3.2678160919540233,
+          "median_s": 3.3000000000000003,
+          "p95_s": 8.200000000000001,
+          "max_s": 19.1,
+          "total_frames": 8529,
+          "frac_gaps_ge_1s_pct": 77.01149425287356,
+          "frac_gaps_ge_5s_pct": 20.689655172413794
+        }
+      },
+      "counts_per_frame": {
+        "home_total_present": {
+          "min": 11,
+          "p10": 11.0,
+          "median": 11.0,
+          "mean": 11.0,
+          "max": 11,
+          "frac_lt_10_pct": 0.0,
+          "frac_lt_11_pct": 0.0
+        },
+        "away_total_present": {
+          "min": 11,
+          "p10": 11.0,
+          "median": 11.0,
+          "mean": 11.0,
+          "max": 11,
+          "frac_lt_10_pct": 0.0,
+          "frac_lt_11_pct": 0.0
+        },
+        "home_detected_all": {
+          "min": 0,
+          "p10": 0.0,
+          "median": 6.0,
+          "mean": 5.59065934065934,
+          "max": 11,
+          "frac_lt_10_pct": 91.5057915057915,
+          "frac_lt_11_pct": 98.16602316602317
+        },
+        "away_detected_all": {
+          "min": 0,
+          "p10": 0.0,
+          "median": 6.0,
+          "mean": 5.663548163548164,
+          "max": 11,
+          "frac_lt_10_pct": 89.73121473121472,
+          "frac_lt_11_pct": 98.57192357192358
+        },
+        "home_detected_outfield": {
+          "min": 0,
+          "p10": 0.0,
+          "median": 6.0,
+          "mean": 5.436714186714187,
+          "max": 10,
+          "frac_lt_10_pct": 93.94119394119394,
+          "frac_lt_11_pct": 100.0
+        },
+        "away_detected_outfield": {
+          "min": 0,
+          "p10": 0.0,
+          "median": 6.0,
+          "mean": 5.503019503019503,
+          "max": 10,
+          "frac_lt_10_pct": 92.9016929016929,
+          "frac_lt_11_pct": 100.0
+        }
+      },
+      "spatial_distribution": {
+        "detected": {
+          "count": 454715,
+          "mean_abs_x_m": 21.51921097830482,
+          "mean_abs_y_m": 13.417663041685433,
+          "abs_y_gt_18_pct": 32.17333934442453,
+          "abs_y_gt_22_pct": 21.65686199047755,
+          "abs_y_gt_26_pct": 12.44097951464104,
+          "abs_x_gt_35_pct": 20.99578857086307,
+          "abs_x_gt_40_pct": 12.34443552554897,
+          "central_x35_y18_pct": 50.75728753175066
+        },
+        "extrapolated": {
+          "count": 434173,
+          "mean_abs_x_m": 21.265553915144736,
+          "mean_abs_y_m": 10.982698762935286,
+          "abs_y_gt_18_pct": 23.541537589854737,
+          "abs_y_gt_22_pct": 15.438546385887653,
+          "abs_y_gt_26_pct": 8.764708998486778,
+          "abs_x_gt_35_pct": 21.626632701711067,
+          "abs_x_gt_40_pct": 13.267522393147432,
+          "central_x35_y18_pct": 56.721629396576944
+        },
+        "extrapolation_rate_given_region_pct": {
+          "abs_y_gt_18": 41.129863022518386,
+          "abs_y_gt_22": 40.49979759164265,
+          "abs_y_gt_26": 40.21558784676354,
+          "abs_x_gt_35": 49.58440708039373,
+          "abs_x_gt_40": 50.647112611662095,
+          "central_x35_y18": 51.62124715189144
+        }
+      },
+      "player_extrapolated_gaps_in_pt": {
+        "n_gaps": 7085,
+        "mean_s": 6.1280592801693725,
+        "median_s": 3.3000000000000003,
+        "p95_s": 20.5,
+        "max_s": 128.5,
+        "total_frames": 434173,
+        "frac_gaps_ge_1s_pct": 81.66549047282993,
+        "frac_gaps_ge_5s_pct": 37.00776287932251
+      },
+      "gk_mean_x_orientation_check": {
+        "away_p1": {
+          "n_det": 2263,
+          "mean_x_m": 47.13210782147591
+        },
+        "away_p2": {
+          "n_det": 4223,
+          "mean_x_m": -48.21333649064646
+        },
+        "home_p1": {
+          "n_det": 3423,
+          "mean_x_m": -47.69588080631026
+        },
+        "home_p2": {
+          "n_det": 2797,
+          "mean_x_m": 47.45793707543796
+        }
+      },
+      "companion_csv_rows": {
+        "dynamic_events": 4142,
+        "phases_of_play": 433
+      },
+      "audit_runtime_s": 1.19
+    }
+  ]
+}

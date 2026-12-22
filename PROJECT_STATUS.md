@@ -1,6 +1,34 @@
 # Project status
 
-Last updated 2026-12-22. Phase 7 complete (5-seed degradation variance & 95% Student-*t* CIs on `G1+G2 → unseen G3 EPTS`).
+Last updated 2026-12-22. Phase 8.6 complete (`fig5_real_camera_polygon_replay.png` + `docs/paper_draft.md` Section `4.7` integration).
+
+## Completed (Phase 8.6)
+
+- Created `scripts/plot_phase8_figure.py` (Okabe-Ito palette matching `fig1–fig4`, 300 dpi) and generated `reports/figures/phase8/fig5_real_camera_polygon_replay.png` (`317.9 KiB`) comparing `camera_polygon` vs. `edge_matched` vs. `random_matched` across `KM ARI`, `dy_world` vs. `||Δc||₂` p95, and Hungarian role flip rate (with ±1 SD error bars). Visually inspected via `read_file` — crisp labels, zero overlap.
+- Updated `docs/paper_draft.md` (status `Phases 0–8.6`, new **Section `4.7`**) covering the Phase 8 SkillCorner audit, `SkillCornerExtras` adapter, `102,919` real polygon replay tables, `fig5` link, Period 2 `dy_world` vs. oriented `dy` insight, and uncoupled panning-anticipation caveat (`42.45%` replayed vs. `25.1–38.7%` native).
+
+## Completed (Phase 8.5)
+
+- Implemented `src/tactiq/loading/skillcorner.py` (exported in `src/tactiq/loading/__init__.py`) returning read-only `(TrackingData, SkillCornerExtras)` with SHA-256 manifest verification, exact per-match `metric_center` dimensions (`106×68 m` for `2015213`), strict `mode="detected_only"` masking (`is_detected=False` → `NaN`/`MISSING`; extrapolated coords isolated in `SkillCornerExtras` as `EstimateSource.EXTRAPOLATED`), authoritative `playing_time` → `CONFIRMED_ACTIVE`/`CONFIRMED_INACTIVE`, `camera_polygon [T, 4, 2]`, `camera_present [T]`, and `ball_z`.
+- Added `tests/test_skillcorner.py` (synthetic contract tests + real `1996435` integration test).
+- Created `scripts/run_phase8_camera_polygon_replay.py` and saved `reports/phase8_camera_polygon_replay.json` (`65.8 s`, `102,919` real SkillCorner broadcast polygons replayed ball-`x`-anchored across 5 seeds `[42..46]` vs. matched-rate symmetric `edge` `|y|>14.902 m` and matched `random` dropout on `G1+G2 → unseen G3 EPTS`).
+- **Key verified findings (`drop = 42.45%`, near `y<0`: `52.02%` vs far `y≥0`: `32.92%`):**
+  - **Real trapezoid ≈ worst-case edge dropout on KM ARI:** `full_raw` `0.226 ± 0.006` (vs `edge 0.209`, `rand 0.380 ± 0.003`); `shape_only` `0.173 ± 0.006` (vs `edge 0.183`, `rand 0.370 ± 0.004`).
+  - **Massive near-side world-`y` centroid drift:** oriented `dy_b = -0.04 m` hides the effect across Period 2's 180° flip, while unrotated **`dy_world = +3.26 ± 0.10 m`** (`dx_b = +0.85 ± 0.04 m`), **`||Δc||₂ = 9.00 ± 0.09 m` (`p95 = 20.80 ± 0.17 m`!!)** — `1.87×` matched random (`4.82 m`, `p95 = 11.04 m`) and `1.39×` symmetric edge (`6.46 m`, `p95 = 14.01 m`).
+  - **Hungarian role flips:** `40.91 ± 0.51%` vs `rand 32.64 ± 0.45%` and `edge 44.43%`.
+  - **Detector asymmetry generalizes (`H6`):** `AUROC(H)` drops to `0.569` (`full_raw`) / **`0.477`** (`shape_only`, `dH = -0.138`), while `dM_min` (`0.698 / 0.667`) and `missing_count` (`0.748 / 0.710`) retain strong signal.
+  - *Caveat:* random cross-match trapezoid replay yields higher dropout (`42.45%`) than SkillCorner's native camera-present rate (`25.1–38.7%`) because cross-match pairing lacks operator framing anticipation.
+
+## Completed (Phase 8)
+
+- Verified `SkillCorner/opendata` (commit `4340d274572876239c154c90bc507a9b3250a656`): **MIT License**, **20 A-League 2024/2025 matches** (README says 10), 10 Hz `tracking_extrapolated.jsonl` stored via Git LFS.
+- Created `scripts/download_skillcorner.py` (refuses raw LFS pointers, verifies exact LFS SHA-256 & byte size) and fetched 3 representative matches into gitignored `data/raw/skillcorner/`: `1996435` (`84.53 MiB`), `2015213` (`97.30 MiB`), and `2017461` (`85.40 MiB`) plus `match.json`, `phases_of_play.csv`, and `dynamic_events.csv`.
+- Created `scripts/audit_skillcorner.py`, saved `reports/data_audit/skillcorner_audit.json`, and wrote [`reports/data_audit/skillcorner_audit.md`](reports/data_audit/skillcorner_audit.md) with proposed minimal `load_skillcorner_match` contract.
+- **Key verified findings:**
+  - `2015213` pitch is **`106.0 × 68.0 m`** (not `105 × 68 m`); all 3 matches match TactIQ's `metric_center` (`origin="center"`, `+x` right, `+y` up — verified via GK flips & `y_top_left > y_bottom_left` on `100%` of cam-present frames).
+  - Clean provenance flags: `is_detected ∈ {True, False}` on every player (`0` null coords); `playing_time` covers all active players (`0` outside-span obs); `12.1%–18.3%` of populated frames are camera-cut/replay frames (`cam_poly=None`, `98.85%–99.97%` extrapolated).
+  - **Real broadcast partial observability (`cam_poly` present):** **`25.13%–38.69%`** player-frames extrapolated; **`74.1%–93.7%`** of team-frames have `< 10` detected outfield players (mean `6.52–8.00`). Perspective trapezoid (`top = 63.6–70.6 m` vs `bottom = 14.2–23.5 m`) creates a consistent near-side (`y<0`) vs far-side (`y≥0`) asymmetry (`+1.75` to `+2.95 pp`).
+  - Ball in-period: `18.96%–30.88%` missing `(x, y)` and `14.59%–19.89%` extrapolated (`54.53%–61.14%` directly detected).
 
 ## Completed (Phase 7)
 
