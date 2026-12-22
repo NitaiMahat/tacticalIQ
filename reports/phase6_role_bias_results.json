@@ -1,0 +1,188 @@
+{
+  "metadata": {
+    "experiment": "phase6_hungarian_roles_centroid_bias_g12_to_g3",
+    "environment": "macOS-26.7.3-arm64-arm-64bit",
+    "seed": 42,
+    "step": 25,
+    "template_n_roles": 10,
+    "template_n_train_frames": 13324,
+    "template_n_iters": 14,
+    "template_converged_shift_m": 0.0,
+    "template_train_match_ids": [
+      "metrica_game_1",
+      "metrica_game_2"
+    ],
+    "template_uses_inferred_attack_direction": true,
+    "template_positions_m": [
+      [
+        -12.954365988578434,
+        5.035854297505552
+      ],
+      [
+        -12.932667045040182,
+        -7.108834105046101
+      ],
+      [
+        -8.300850203687865,
+        16.218324351571454
+      ],
+      [
+        -7.652787738909171,
+        -17.841554376403607
+      ],
+      [
+        -0.6475445038837397,
+        -4.804189052114883
+      ],
+      [
+        0.8714144704872778,
+        5.687425043143692
+      ],
+      [
+        5.699873138108006,
+        -18.120835087776356
+      ],
+      [
+        6.3113775496662194,
+        19.621195816804335
+      ],
+      [
+        14.560616895341731,
+        -6.79838306052078
+      ],
+      [
+        15.044933426496158,
+        8.110996172837192
+      ]
+    ],
+    "runtime_s": 4.97
+  },
+  "results": [
+    {
+      "condition": "rand_0",
+      "kind": "random_dropout",
+      "param": "p=0.00",
+      "empirical_dropout_pct": 0.0,
+      "n_frames_evaluated": 7808,
+      "mean_n_observed": 10.0,
+      "dx_bias_m": 0.0,
+      "dy_bias_m": 0.0,
+      "dx_mae_m": 0.0,
+      "dy_mae_m": 0.0,
+      "dc_norm_mean_m": 0.0,
+      "dc_norm_median_m": 0.0,
+      "dc_norm_p95_m": 0.0,
+      "n_player_frames_compared": 78080,
+      "n_role_flips": 0,
+      "role_flip_rate_pct": 0.0
+    },
+    {
+      "condition": "rand_10",
+      "kind": "random_dropout",
+      "param": "p=0.10",
+      "empirical_dropout_pct": 9.964139344262295,
+      "n_frames_evaluated": 7808,
+      "mean_n_observed": 9.00358606557377,
+      "dx_bias_m": -0.01961909168174893,
+      "dy_bias_m": -0.0006070565139255699,
+      "dx_mae_m": 0.834971867628553,
+      "dy_mae_m": 1.0398557150588639,
+      "dc_norm_mean_m": 1.475719388801459,
+      "dc_norm_median_m": 1.3478353086986075,
+      "dc_norm_p95_m": 4.232673480587483,
+      "n_player_frames_compared": 70300,
+      "n_role_flips": 7653,
+      "role_flip_rate_pct": 10.88620199146515
+    },
+    {
+      "condition": "rand_20",
+      "kind": "random_dropout",
+      "param": "p=0.20",
+      "empirical_dropout_pct": 20.037141393442624,
+      "n_frames_evaluated": 7808,
+      "mean_n_observed": 7.996285860655738,
+      "dx_bias_m": -0.010526699411628695,
+      "dy_bias_m": 0.003995184531749802,
+      "dx_mae_m": 1.4733180768147294,
+      "dy_mae_m": 1.8177404220657698,
+      "dc_norm_mean_m": 2.5922741004048677,
+      "dc_norm_median_m": 2.2707582765088135,
+      "dc_norm_p95_m": 6.288811523353001,
+      "n_player_frames_compared": 62435,
+      "n_role_flips": 11756,
+      "role_flip_rate_pct": 18.82918234964363
+    },
+    {
+      "condition": "rand_30",
+      "kind": "random_dropout",
+      "param": "p=0.30",
+      "empirical_dropout_pct": 30.05891393442623,
+      "n_frames_evaluated": 7808,
+      "mean_n_observed": 6.994108606557377,
+      "dx_bias_m": -0.025742583793954964,
+      "dy_bias_m": -0.0030881814208117103,
+      "dx_mae_m": 2.0416022728736514,
+      "dy_mae_m": 2.492595835944416,
+      "dc_norm_mean_m": 3.5756686704450833,
+      "dc_norm_median_m": 3.034496980339787,
+      "dc_norm_p95_m": 8.151037844877443,
+      "n_player_frames_compared": 54610,
+      "n_role_flips": 13818,
+      "role_flip_rate_pct": 25.303058047976563
+    },
+    {
+      "condition": "edge_26m",
+      "kind": "touchline_dropout",
+      "param": "|y|>26.0m",
+      "empirical_dropout_pct": 12.798411885245903,
+      "n_frames_evaluated": 7808,
+      "mean_n_observed": 8.72015881147541,
+      "dx_bias_m": -0.31127024894640254,
+      "dy_bias_m": -0.06369740019223395,
+      "dx_mae_m": 0.6923225989701601,
+      "dy_mae_m": 2.1440718135200023,
+      "dc_norm_mean_m": 2.3478861175153436,
+      "dc_norm_median_m": 1.97112757418331,
+      "dc_norm_p95_m": 7.204635021415305,
+      "n_player_frames_compared": 68087,
+      "n_role_flips": 12768,
+      "role_flip_rate_pct": 18.752478446693203
+    },
+    {
+      "condition": "edge_22m",
+      "kind": "touchline_dropout",
+      "param": "|y|>22.0m",
+      "empirical_dropout_pct": 22.027407786885245,
+      "n_frames_evaluated": 7808,
+      "mean_n_observed": 7.797259221311475,
+      "dx_bias_m": -0.4192279501520874,
+      "dy_bias_m": 0.02941732684902843,
+      "dx_mae_m": 1.1225026690852318,
+      "dy_mae_m": 3.565840908933987,
+      "dc_norm_mean_m": 3.886288539947278,
+      "dc_norm_median_m": 3.3126529001727367,
+      "dc_norm_p95_m": 10.319049092524628,
+      "n_player_frames_compared": 60881,
+      "n_role_flips": 17155,
+      "role_flip_rate_pct": 28.177920862009493
+    },
+    {
+      "condition": "edge_18m",
+      "kind": "touchline_dropout",
+      "param": "|y|>18.0m",
+      "empirical_dropout_pct": 32.822745901639344,
+      "n_frames_evaluated": 7808,
+      "mean_n_observed": 6.717725409836065,
+      "dx_bias_m": -0.4596507366981844,
+      "dy_bias_m": 0.01181736474780128,
+      "dx_mae_m": 1.5572878962079038,
+      "dy_mae_m": 4.992728621440714,
+      "dc_norm_mean_m": 5.46430536016516,
+      "dc_norm_median_m": 4.632156922070813,
+      "dc_norm_p95_m": 12.48726846176827,
+      "n_player_frames_compared": 52452,
+      "n_role_flips": 19896,
+      "role_flip_rate_pct": 37.931823381377264
+    }
+  ]
+}

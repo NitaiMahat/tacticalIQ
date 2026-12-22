@@ -147,3 +147,33 @@ Objective: evaluate lightweight temporal smoothing (`maj_5`, `maj_11`, Markov-Vi
 - Temporal smoothing: `maj_11` halves clean flicker (`5.69→2.77/min` `full_raw`, `7.26→3.35/min` `shape_only`) and lifts `rand_20` GMM ARI (`0.397→0.584` `full_raw`, `0.388→0.519` `shape_only`), while systematic `edge_18m` bias stays flat (`0.061→0.052`, `0.139→0.156`).
 - Composite uncertainty: `full_raw` `rank_avg` wins both dropout regimes (`rand_20: 0.801`, `edge_18m: 0.825`); `shape_only` `logreg` (`coef=[0.842, -0.153, 1.904]`) balances all 4 regimes (`0.751 / 0.790 / 0.896 / 0.789`). `full_raw` `logreg` (`[-0.053, 0.824, 0.047]`) was dominated by noise-collapse errors during `G1+G2` fitting.
 - No commits or pushes performed; deep learning remains deferred.
+
+## 2026-12-22 — Phase 6: Hungarian role matching & centroid-bias evaluation (`src/tactiq/roles/`)
+
+Objective: implement permutation-invariant Hungarian role matching (`DEC-003`) with rectangular missing-player support, quantify centroid shift (`DEC-002`) and still-observed role flip rate under random vs touchline dropout (`G1+G2` template → unseen `G3` EPTS).
+
+- Created `src/tactiq/roles/__init__.py`, `matching.py`, `centroid_bias.py`, `tests/test_roles.py`, `scripts/run_phase6_roles.py`, and `reports/phase6_role_bias_results.json` (`5.0 s`).
+- Template fitted strictly on `13,324` complete 10-outfield `G1+G2` active frames (`14` iters, final shift `0.0000 m`).
+- Unseen `G3` (`seed=42`): `rand_0` exact (`0.00 m`, `0 / 78,080` flips); `rand_10/20/30`: `||dc||=1.48/2.59/3.58 m`, flip `10.89% / 18.83% / 25.30%`; `edge_26m/22m/18m` (`12.8/22.0/32.8%` drop): `||dc||=2.35/3.89/5.46 m` (`p95=7.20/10.32/12.49 m`), `|dy|=2.14/3.57/4.99 m`, signed `dx=-0.31/-0.42/-0.46 m`, flip **`18.75% / 28.18% / 37.93%`**.
+- Note: symmetric left/right dropout hides lateral shift in signed `dy_bias` (`-0.06` to `+0.03 m`); always report `|dy|` and `||dc||_2` alongside signed bias.
+- No commits or pushes performed; deep learning remains deferred.
+
+## 2026-12-22 — Phase 6.5: Phase 6 publication figure & paper draft integration
+
+Objective: generate a publication-ready two-panel figure from `reports/phase6_role_bias_results.json` and integrate the Phase 6 Hungarian role / centroid-bias findings into `docs/paper_draft.md`.
+
+- Created `scripts/plot_phase6_figure.py` (Okabe-Ito palette matching `scripts/plot_phase4_figures.py`, 300 dpi) and generated `reports/figures/phase6/fig4_centroid_bias_and_role_flips.png` (Panel A: mean & p95 `||Δc||₂` centroid shift vs. empirical dropout %; Panel B: still-observed role flip rate % vs. empirical dropout %). Visually inspected and nudged `edge_26m` / `rand_0` label offsets to eliminate line contact.
+- Updated `docs/paper_draft.md` (header → `Phases 0–6.5`) with Section `4.5`, the full 7-row `G1+G2 → unseen G3 EPTS` centroid-bias and role-flip table, reference to `fig4_centroid_bias_and_role_flips.png`, and explicit discussion of symmetric signed `dy` cancellation vs. `|dy|` / `||Δc||₂` p95 distortion and backward `dx` bias (`-0.31` to `-0.46 m`).
+- Updated `PROJECT_STATUS.md`. No commits or pushes performed; deep learning remains deferred.
+
+## 2026-12-22 — Phase 7: multi-seed variance & 95% Student-*t* CIs (`G1+G2 → G3`)
+
+Objective: quantify stochastic degradation-seed variance across 5 seeds (`[42, 43, 44, 45, 46]`) on frozen `G1+G2` models (`random_state=42`) and the 10-role Hungarian template, reporting `mean`, `std`, and 95% Student-*t* CIs (`df=4`) alongside deterministic `edge_26m/22m/18m`.
+
+- Created `scripts/run_phase7_multiseed_ci.py` and saved `reports/phase7_multiseed_ci.json` (`88.3 s`). Used full `m3` for role stability and `radius=1` compact neighborhood for clustering/OOD so seed `42` reproduced Phases 4.5, 5, and 6 verbatim (`max |diff| = 0.00e+00`).
+- Headline gaps (`edge_22m` vs `rand_30` 95% Student-*t* CI) all hold far beyond seed variance except one flagged nuance:
+  - `KM ARI`: `full_raw` `0.429` vs `0.488 ± 0.006` (`-10.1 SD`), `shape_only` `0.416` vs `0.491 ± 0.006` (`-13.2 SD`).
+  - `shape_only GMM ARI`: `0.171` vs `0.261 ± 0.005` (`-17.1 SD`).
+  - Nuance: `full_raw GMM ARI` `edge_22m` (`0.238`) sits slightly above `rand_30` (`0.226 ± 0.007`, `+1.9 SD`), while `edge_18m` drops to `0.061`.
+  - Role flips: `28.18%` vs `25.17 ± 0.20%` (`+15.3 SD`); `||Δc||₂` mean `3.89` vs `3.55 ± 0.02 m` (`+15.3 SD`), p95 `10.32` vs `8.18 ± 0.08 m` (`+25.3 SD`).
+- Updated `docs/paper_draft.md` (Section `4.6` + Limitations) and `PROJECT_STATUS.md`. Note: CIs capture masking-seed variance on fixed `G1+G2` models and held-out `G3`, not match-sampling or initialization variance. No commits or pushes performed.

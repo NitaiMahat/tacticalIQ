@@ -1,6 +1,31 @@
 # Project status
 
-Last updated 2026-12-22. Phase 5.5 complete (temporal smoothing baselines + leakage-free composite uncertainty detectors validated on unseen `G3` EPTS; `docs/paper_draft.md` updated).
+Last updated 2026-12-22. Phase 7 complete (5-seed degradation variance & 95% Student-*t* CIs on `G1+G2 → unseen G3 EPTS`).
+
+## Completed (Phase 7)
+
+- Created `scripts/run_phase7_multiseed_ci.py` and saved `reports/phase7_multiseed_ci.json` (`88.3 s`). Seed `42` reproduced Phases 4.5, 5, and 6 verbatim (`max |diff| = 0.00e+00`).
+- Evaluated `seeds = [42, 43, 44, 45, 46]` (`mean`, `std`, 95% Student-*t* CI `df=4`, `t=2.7764`) on stochastic conditions (`rand_10/20/30`, `noise_0.5/1.0/2.0m`) against deterministic `edge_26m/22m/18m` for `full_raw`, `shape_only`, and Hungarian role stability.
+- **Headline gap checks (`edge_22m` vs `rand_30` 95% CI):**
+  - `KM ARI`: `full_raw` `0.429` vs `0.488 ± 0.006` (`-10.1 SD`), `shape_only` `0.416` vs `0.491 ± 0.006` (`-13.2 SD`) — holds strongly.
+  - `shape_only GMM ARI`: `0.171` vs `0.261 ± 0.005` (`-17.1 SD`) — holds strongly. *(Nuance: `full_raw GMM ARI` `edge_22m=0.238` vs `rand_30=0.226 ± 0.007`, `+1.9 SD`; `edge_18m` collapses to `0.061`.)*
+  - Role flips: `28.18%` vs `25.17 ± 0.20%` (`+15.3 SD`); `||Δc||₂` mean `3.89` vs `3.55 ± 0.02 m` (`+15.3 SD`), p95 `10.32` vs `8.18 ± 0.08 m` (`+25.3 SD`).
+- Updated `docs/paper_draft.md` (status `Phases 0–7`, Section `4.6`, updated limitations noting CIs reflect masking-seed variance rather than match-sampling variance).
+
+## Completed (Phase 6.5)
+
+- Created `scripts/plot_phase6_figure.py` reading `reports/phase6_role_bias_results.json` and generated publication-ready 300-dpi figure `reports/figures/phase6/fig4_centroid_bias_and_role_flips.png` (two-panel Okabe-Ito comparison of random vs. touchline dropout: mean & p95 `||Δc||₂` centroid shift and still-observed Hungarian role flip rate %). Visually inspected via `read_file`.
+- Updated `docs/paper_draft.md` (status `Phases 0–6.5`) with Section `4.5`: full 7-row `G1+G2 → unseen G3 EPTS` table, reference to `fig4_centroid_bias_and_role_flips.png`, symmetric signed `dy` cancellation vs. `|dy|`/`||Δc||₂` p95 distortion note, and backward `dx` bias (`-0.31` to `-0.46 m`) note.
+
+## Completed (Phase 6)
+
+- `src/tactiq/roles/matching.py` — `fit_role_template` (K-Means init + alternating Hungarian refinement strictly on training complete `ACTIVE_ESTIMATED` frames; converged in `14` iters to `0.0000 m` shift on `13,324` `G1+G2` frames) and `assign_roles` (rectangular `k × R` assignment leaving missing roles explicitly `-1`/`NaN`, preserving original slot traceability, reusing exact `raw_team_obs > 11` overlap deduplication).
+- `src/tactiq/roles/centroid_bias.py` — `evaluate_centroid_and_role_stability` quantifying `dx`/`dy` bias, `|dx|`/`|dy|` MAE, `||dc||_2` mean/median/p95, and still-observed role flip rate %.
+- `tests/test_roles.py` (permutation invariance, rectangular assignment, overlap dedup, zero-degradation identity, asymmetric centroid shift) + `scripts/run_phase6_roles.py` → `reports/phase6_role_bias_results.json` (`5.0 s`).
+- **Key findings (`G1+G2` template → unseen `G3` EPTS, `seed=42`):**
+  - `rand_0`: exact `0.00 m` bias/shift, `0.00%` flip rate (`0 / 78,080`).
+  - Edge dropout causes ~`1.5×` larger centroid shifts than matched random dropout and shifts `dx` slightly backward (`-0.31` to `-0.46 m`), while symmetric left/right cancels signed `dy` (`-0.06` to `+0.03 m`) even as `|dy|` hits `2.14–4.99 m`.
+  - Role flips explode under edge truncation: `edge_26m` (`12.8%`: `18.75%` flips, `||dc||=2.35 m`, `p95=7.20 m`) ≈ `rand_20` (`20.0%`: `18.83%`); `edge_22m` (`22.0%`: `28.18%`, `||dc||=3.89 m`) > `rand_30` (`30.1%`: `25.30%`); `edge_18m` (`32.8%`: **`37.93%` flips**, `||dc||=5.46 m`, `p95=12.49 m`).
 
 ## Completed (Phase 5.5)
 

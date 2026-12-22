@@ -1,6 +1,6 @@
 # Uncertainty-Aware Tactical Pattern Discovery Under Partial Observability: A Classical Baseline Study on Football Tracking Data
 
-> **Status:** Early research draft skeleton (Phases 0–5.5 complete on 3 Metrica Sports matches). Primary-literature review and multi-competition validation remain open. All numbers below come directly from verified repository outputs.
+> **Status:** Early research draft skeleton (Phases 0–7 complete on 3 Metrica Sports matches). Primary-literature review and multi-competition validation remain open. All numbers below come directly from verified repository outputs.
 
 ## Abstract
 
@@ -119,9 +119,70 @@ Temporal smoothing cuts clean flicker roughly in half (`-51%` to `-54%` with `ma
 
 *(LogisticRegression weights fit strictly on `G1+G2` self-degraded splits — `full_raw` `[H, dM, miss] = [-0.053, 0.824, 0.047]`, dominated by noise collapse; `shape_only` `[0.842, -0.153, 1.904]`, balancing boundary uncertainty and missingness.)*
 
+### 4.5 Permutation-invariant Hungarian role matching, centroid bias & role flips (`G1+G2 → G3`)
+
+Source: [`reports/phase6_role_bias_results.json`](../reports/phase6_role_bias_results.json) and [`fig4_centroid_bias_and_role_flips.png`](../reports/figures/phase6/fig4_centroid_bias_and_role_flips.png). A 10-role centroid-relative formation template (attacking-direction oriented, excluding `inferred_gk`, reusing the exact `raw_team_obs > 11` overlap deduplication rule) was fitted strictly on `13,324` complete 10-outfield `ACTIVE_ESTIMATED` team-frames from `G1+G2` via alternating Hungarian refinement (`scipy.optimize.linear_sum_assignment`; converged in `14` iterations to `0.0000 m` final shift). Partial frames (`k < 10`) are solved with rectangular `k × 10` assignment, leaving missing roles explicitly unassigned (`-1`/`NaN`) without imputation.
+
+Evaluated on `7,808` complete 1 Hz active-play team-frames from unseen FIFA EPTS `G3` (`seed=42`):
+
+| Condition | Drop % | Mean `n_obs` | `dx` bias (m) | `dy` bias (m) | `\|dx\|` (m) | `\|dy\|` (m) | `\|\|Δc\|\|₂` mean (m) | `\|\|Δc\|\|₂` p95 (m) | Role Flips (`n / total`) | Flip Rate |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `rand_0` | `0.0%` | `10.00` | `+0.00` | `+0.00` | `0.00` | `0.00` | `0.00` | `0.00` | `0 / 78,080` | `0.00%` |
+| `rand_10` | `10.0%` | `9.00` | `-0.02` | `-0.00` | `0.83` | `1.04` | `1.48` | `4.23` | `7,653 / 70,300` | `10.89%` |
+| `rand_20` | `20.0%` | `8.00` | `-0.01` | `+0.00` | `1.47` | `1.82` | `2.59` | `6.29` | `11,756 / 62,435` | `18.83%` |
+| `rand_30` | `30.1%` | `6.99` | `-0.03` | `-0.00` | `2.04` | `2.49` | `3.58` | `8.15` | `13,818 / 54,610` | `25.30%` |
+| `edge_26m` (`\|y\|>26m`) | `12.8%` | `8.72` | `-0.31` | `-0.06` | `0.69` | `2.14` | `2.35` | `7.20` | `12,768 / 68,087` | `18.75%` |
+| `edge_22m` (`\|y\|>22m`) | `22.0%` | `7.80` | `-0.42` | `+0.03` | `1.12` | `3.57` | `3.89` | `10.32` | `17,155 / 60,881` | `28.18%` |
+| `edge_18m` (`\|y\|>18m`) | `32.8%` | `6.72` | `-0.46` | `+0.01` | `1.56` | `4.99` | `5.46` | `12.49` | `19,896 / 52,452` | **`37.93%`** |
+
+Two methodological pitfalls emerge directly from these numbers:
+
+1. **Symmetric cancellation hides severe lateral distortion:** Signed mean `dy` bias stays near zero across every touchline condition (`-0.06` to `+0.03 m`) because left- and right-wing dropouts cancel across frames. Frame-level magnitude metrics expose the true distortion: `|dy|` reaches `2.14–4.99 m`, mean `||Δc||₂` reaches `2.35–5.46 m` (~`1.5×` matched random dropout), and the 95th percentile reaches `7.20–12.49 m`.
+2. **Consistent backward `dx` bias and disproportionate role instability:** Dropping wide players induces a small systematic backward shift (`dx` bias `-0.31` to `-0.46 m`), consistent with wide players sitting slightly further forward on average than central players. Because Hungarian assignment uses centroid-relative coordinates, centroid shift cascades into role swaps among players who were never missing: `edge_26m` (`12.8%` drop: `18.75%` flips) matches `rand_20` (`20.0%`: `18.83%`), `edge_22m` (`22.0%`: `28.18%`) exceeds `rand_30` (`30.1%`: `25.30%`), and `edge_18m` flips **`37.93%`** of still-observed player-frames.
+
+### 4.6 Multi-seed degradation variance & 95% Student-*t* confidence intervals (Phase 7)
+
+Source: [`reports/phase7_multiseed_ci.json`](../reports/phase7_multiseed_ci.json). To verify that single-seed (`42`) headline gaps exceed stochastic masking variance, we evaluated `5` degradation seeds (`[42, 43, 44, 45, 46]`) on the exact frozen `G1+G2` models (`random_state=42`) and 10-role Hungarian template. Seed `42` reproduced Phases 4.5, 5, and 6 verbatim (`max |diff| = 0.00e+00`). Deterministic touchline/edge conditions have zero seed variance (`det`).
+
+**Clustering & OOD summary (`mean ± std`, `n = 5` seeds; `det` = 1 deterministic run):**
+
+| Variant | Condition | `KM ARI` | `GMM ARI` | `H_deg` | `dM_min` | `AUROC(H)` | `AUROC(dM_min)` | `AUROC(miss)` |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `full_raw` | `rand_10` | `0.772 ± 0.005` | `0.659 ± 0.008` | `0.312 ± 0.002` | `3.17 ± 0.01` | `0.746 ± 0.006` | `0.662 ± 0.006` | `0.774 ± 0.002` |
+| `full_raw` | `rand_20` | `0.612 ± 0.005` | `0.392 ± 0.010` | `0.305 ± 0.004` | `4.11 ± 0.02` | `0.674 ± 0.007` | `0.670 ± 0.005` | `0.734 ± 0.006` |
+| `full_raw` | `rand_30` | `0.488 ± 0.006` | `0.226 ± 0.007` | `0.270 ± 0.006` | `5.37 ± 0.02` | `0.613 ± 0.006` | `0.653 ± 0.004` | `0.708 ± 0.004` |
+| `full_raw` | `noise_0.5m` | `-0.000 ± 0.000` | `-0.000 ± 0.000` | `0.001 ± 0.000` | `8.22 ± 0.02` | `0.504 ± 0.010` | `0.417 ± 0.010` | `0.500 ± 0.000` |
+| `full_raw` | `noise_1.0m` | `0.000 ± 0.000` | `0.000 ± 0.000` | `0.000 ± 0.000` | `18.60 ± 0.04` | `0.500 ± 0.001` | `0.453 ± 0.010` | `0.500 ± 0.000` |
+| `full_raw` | `noise_2.0m` | `0.000 ± 0.000` | `0.000 ± 0.000` | `0.000 ± 0.000` | `40.19 ± 0.08` | `0.500 ± 0.000` | `0.476 ± 0.010` | `0.500 ± 0.000` |
+| `full_raw` | `edge_26m` (`det`) | `0.533` | `0.450` | `0.336` | `3.12` | `0.680` | `0.714` | `0.864` |
+| `full_raw` | `edge_22m` (`det`) | `0.429` | `0.238` | `0.272` | `4.10` | `0.568` | `0.781` | `0.847` |
+| `full_raw` | `edge_18m` (`det`) | `0.303` | `0.061` | `0.200` | `5.67` | `0.502` | `0.762` | `0.802` |
+| `shape_only` | `rand_10` | `0.785 ± 0.004` | `0.591 ± 0.010` | `0.330 ± 0.004` | `2.98 ± 0.00` | `0.629 ± 0.010` | `0.616 ± 0.011` | `0.770 ± 0.006` |
+| `shape_only` | `rand_20` | `0.618 ± 0.004` | `0.381 ± 0.009` | `0.274 ± 0.002` | `3.93 ± 0.02` | `0.590 ± 0.008` | `0.622 ± 0.008` | `0.693 ± 0.004` |
+| `shape_only` | `rand_30` | `0.491 ± 0.006` | `0.261 ± 0.005` | `0.219 ± 0.004` | `5.26 ± 0.01` | `0.562 ± 0.004` | `0.613 ± 0.006` | `0.670 ± 0.005` |
+| `shape_only` | `noise_0.5m` | `0.944 ± 0.003` | `0.894 ± 0.004` | `0.374 ± 0.000` | `2.50 ± 0.00` | `0.907 ± 0.005` | `0.484 ± 0.023` | `0.500 ± 0.000` |
+| `shape_only` | `noise_1.0m` | `0.892 ± 0.004` | `0.789 ± 0.007` | `0.375 ± 0.001` | `2.52 ± 0.00` | `0.875 ± 0.003` | `0.480 ± 0.013` | `0.500 ± 0.000` |
+| `shape_only` | `noise_2.0m` | `0.783 ± 0.005` | `0.615 ± 0.006` | `0.375 ± 0.001` | `2.62 ± 0.01` | `0.792 ± 0.002` | `0.477 ± 0.016` | `0.500 ± 0.000` |
+| `shape_only` | `edge_26m` (`det`) | `0.520` | `0.315` | `0.401` | `2.92` | `0.487` | `0.717` | `0.854` |
+| `shape_only` | `edge_22m` (`det`) | `0.416` | `0.171` | `0.287` | `3.82` | `0.389` | `0.775` | `0.843` |
+| `shape_only` | `edge_18m` (`det`) | `0.287` | `0.139` | `0.168` | `5.35` | `0.364` | `0.770` | `0.812` |
+
+**Role stability (`mean ± std`, `n = 5` seeds; `det` = 1 deterministic run):**
+
+| Condition | Drop % | `\|\|Δc\|\|₂` mean (m) | `\|\|Δc\|\|₂` p95 (m) | Role Flip Rate (%) |
+| --- | --- | --- | --- | --- |
+| `rand_10` | `9.97 ± 0.10` | `1.49 ± 0.01` | `4.27 ± 0.05` | `10.76 ± 0.12` |
+| `rand_20` | `20.03 ± 0.09` | `2.59 ± 0.01` | `6.26 ± 0.02` | `18.64 ± 0.11` |
+| `rand_30` | `30.08 ± 0.12` | `3.55 ± 0.02` | `8.18 ± 0.08` | `25.17 ± 0.20` |
+| `edge_26m` (`det`) | `12.80` | `2.35` | `7.20` | `18.75` |
+| `edge_22m` (`det`) | `22.03` | `3.89` | `10.32` | `28.18` |
+| `edge_18m` (`det`) | `32.82` | `5.46` | `12.49` | `37.93` |
+
+**Headline separation (`edge_22m` vs `rand_30` 95% Student-*t* CI, `df = 4`):** `KM ARI` (`full_raw`: `0.429` vs `0.488 ± 0.006 [0.481, 0.495]`, `-10.1 SD`; `shape_only`: `0.416` vs `0.491 ± 0.006 [0.484, 0.498]`, `-13.2 SD`), `shape_only` `GMM ARI` (`0.171` vs `0.261 ± 0.005 [0.255, 0.268]`, `-17.1 SD`), role flips (`28.18%` vs `25.17 ± 0.20% [24.93, 25.42]`, `+15.3 SD`), `||Δc||₂` mean (`3.89` vs `3.55 ± 0.02 m`, `+15.3 SD`), and `||Δc||₂` p95 (`10.32` vs `8.18 ± 0.08 m`, `+25.3 SD`) all fall well outside seed variance. *Nuance:* on `full_raw` **GMM** ARI specifically, `edge_22m` (`0.238`) sits slightly above `rand_30` (`0.226 ± 0.007 [0.218, 0.234]`, `+1.9 SD`); at `edge_18m` (`32.8%` drop), `full_raw` GMM collapses to `0.061`. *(Note: these intervals measure masking-seed variance on fixed `G1+G2` models and one held-out match `G3`, not match-sampling or initialization variance.)*
+
 ## 5. Limitations & Epistemic Distinctions
 
-- **Small sample & single source:** Only 3 anonymized Metrica matches (`21,090` 1 Hz rows) with a single seed (`42`) in Phases 4.5–5; no multi-competition generalization, bootstrap CIs, or real broadcast CV detections yet.
+- **Small sample & single source:** Only 3 anonymized Metrica matches (`21,090` 1 Hz rows); Phase 7 adds 5-seed degradation-masking CIs on `G1+G2 → G3`, but match-sampling variance, model-initialization variance, multi-competition generalization, and real broadcast CV detections remain open.
 - **Inferred metadata & states:** Goalkeeper identities, attacking directions (`inferred_gk`), substitution boundaries, and `PlayState` labels (`ACTIVE_ESTIMATED`) are derived heuristics—not ground-truth annotations.
 - **Observed patterns vs confirmed mechanisms:** Nonuniform stoppage-clustered ball missingness (`32–41%`) is not conclusively proven MNAR from CSV/EPTS files alone; complete recorded player spans are not independently verified positional ground truth; `y=±0.05` hits and 1-frame overlaps in Games 1–2 are undocumented export behaviors absent in Game 3.
 - **Synthetic noise model:** Additive i.i.d. Gaussian noise lacks temporal correlation characteristic of real trackers/broadcast homography jitter.
