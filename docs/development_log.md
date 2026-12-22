@@ -1,0 +1,149 @@
+# Development log
+
+## 2026-12-21 — Initial research foundation
+
+Objective: initialize the repository, environment, acquisition, audit and research infrastructure.
+
+- Existing repository had an empty main branch and an origin remote. Created the requested scaffold, docs, research records, scripts and offline tests.
+- Verified provider Game 1 paths and Git blob hashes via the public API. Acquired all three original CSVs and recorded SHA-256, size, source and UTC timestamps in the ignored manifest.
+- System Python 3.9 and Conda Python 3.14 were outside the requested range; an existing Python 3.11 symlink was broken. Conda default channels required terms acceptance, so installed Python 3.12.16 locally using conda-forge, then created .venv.
+- Literature seed reviewed: Bialkowski et al. 2014 and Somers et al. 2024. Further literature review remains open.
+- Installed all requested dependencies, editable package, and pinned direct dependency versions. pip check reported no broken requirements. Initial lint identified unused notebook imports, UTC alias and string formatting; corrected these. Ruff lint and format checks passed. All 14 pytest tests passed including notebook validation and offline fixture/validation checks.
+- Executed audit on all three original files. Tracking has 145,006 frames per team at constant 25 Hz, aligned frame keys and duplicate ball columns across teams. Each team has 14 recorded identifiers, mostly 11 complete pairs per frame, and three frames with 12 pairs. Ball is missing in 56,755 frames. Some positions lie outside nominal pitch boundaries; one event end-frame reference is zero.
+- Remaining work: interpretation of anomalies, explicit schema and participation metadata, literature review and initial pitch visualization. Next session should agree on ingestion and coordinate conventions before implementing the pipeline. No commits or pushes performed.
+
+## 2026-12-21 — Sprint 2: detailed Game 1 audit & representation design
+
+Objective: deeply audit Metrica Sports Sample Game 1 raw CSVs, generate diagnostic figures, propose a provider-independent internal tracking representation, and add `GEMINI.md` without implementing production ingestion or downstream algorithms.
+
+- Created `GEMINI.md` referencing `AGENTS.md` and `PROJECT_STATUS.md` as the primary instructions.
+- Implemented read-only diagnostic script `scripts/audit_metrica_detailed.py` and offline synthetic unit tests in `tests/test_audit_detailed.py`. Generated `reports/data_audit/metrica_game_1_detailed_audit.md` and 5 figures in `reports/figures/data_quality/`.
+- Visual inspection of generated figures caught two bugs before finalization: (1) `log_bins` lower edge used `max(durs.min(), 0.03)` (`0.04`), which excluded 18 single-frame (`0.04 s`) missing-ball intervals from the histogram due to float rounding — fixed to `0.03` with an assertion `sum(counts) == len(durs)`; (2) overlapping scientific-offset frame tick labels on Figure 2 zoom insets — fixed with plain non-offset ticks. Also corrected a premature draft interpretation regarding 12-player overlap separation: actual data shows **bit-for-bit identical `(x, y)` coordinates** (`exact_eq=True`, `sep = 0.0000`) near the halfway-line bottom touchline.
+- Key verified findings:
+  - Raw checksums verified (3 files unchanged, 62.66 MiB total); Home/Away keys and ball arrays are bit-identical at constant 25 Hz (`145,006` frames).
+  - Events CSV has 0 explicit substitution events, 1 sentinel `End Frame = 0` (`KICK OFF`, row 0), 0 period/timestamp mismatches, and median Event-vs-Tracking ball discrepancy of `0.00445` norm (`~0.39 m` assuming 105×68 m) with outliers up to `0.79161` norm (`~82.99 m`).
+  - All 28 players have 1 continuous span and 0 missing frames within span; 6 single-frame 12-player overlaps (3 Home, 3 Away) occur at complementary substitution boundaries with exact coordinate equality.
+  - Ball missingness is 39.14% (56,755 frames, 155 intervals, mean `14.65 s`, median `7.84 s`, max `131.68 s`), strongly MNAR/bimodal (48 intervals `<0.5 s` = 0.22% of missing frames; 70 intervals `>=10 s` = 92.77%).
+  - Out-of-bounds coordinates outside `[0, 1]`: 26/28 players (30,437 player-frames; 24,422 frames), with exact player `y` clamping at `-0.05` (71) and `1.05` (663) and 0 player-frames beyond `0.05`; ball OOB on 2,423 frames (`x ∈ [-0.04548, 1.05996]`, 6 frames `>0.05`).
+  - Memory (Game 1): combined wide DF `67.48 MiB`, dense NumPy `f64`+masks `77.72 MiB`, dense NumPy `f32`+masks `45.64 MiB`, events `0.541 MiB`; long-format all-slots est. `102.2 MiB` (cat+f32) to `1,262.3 MiB` (naive str).
+- Wrote `docs/tracking_representation.md` and recorded `DEC-008` (Proposed) in `research/decisions.md`. Updated `PROJECT_STATUS.md`, `ROADMAP.md`, and `research/open_questions.md`.
+- Validation: `ruff check .` passed; `ruff format --check .` passed (35 files); `pytest -q` passed (`19 passed in 10.01s`, 0 warnings, 0 failed, 0 skipped); SHA-256 and byte-size checks passed for all 3 raw CSVs; `git ls-files data/raw/` empty. Note: `scripts/audit_metrica_detailed.py` was not re-run after formatting/dtype-warning cleanup because numerical logic was unchanged.
+- Scope note: no production `src/tactiq/loading/` modules, coordinate transforms, imputation, or tactical algorithms implemented. No commits or pushes performed.
+- Limitations: single-match scope (Metrica Game 1 only); no explicit substitution log; physical meter conversions assume documented 105×68 m pitch; long-format RAM figures are extrapolated from a 10k-row sample.
+- Next step: review `metrica_game_1_detailed_audit.md` and `docs/tracking_representation.md` with owner and research collaborator to approve/revise `DEC-008` before implementing Phase 1 ingestion.
+
+## 2026-12-21 — Sprint 3: ingestion pipeline, coordinates, Games 2–3, reconstruction & animation
+
+Objective: implement approved `DEC-008` tracking pipeline, coordinate transforms, Metrica Games 2 & 3 acquisition/comparison, first real pitch reconstructions, 10 s animation preview, executed notebook, tests, and research interpretation corrections.
+
+- Approved & implemented `DEC-008` under `src/tactiq/`:
+  - `src/tactiq/tracking.py`: read-only dense NumPy `TrackingData`, `CoordinateSpec`, metadata dataclasses, `ObservationStatus` (`OBSERVED`, `MISSING`, `PARTIAL_PAIR`), `ParticipationStatus` (`UNKNOWN`, `CONFIRMED_ACTIVE`, `CONFIRMED_INACTIVE`), reserved `EstimateSource`, `FrameFlag`, zero-copy frame/interval slicing (`searchsorted` lookup), lazy `to_long_dataframe` / `to_wide_dataframe`.
+  - `src/tactiq/coordinates.py`: `float64`-computed invertible transforms across `normalized_top_left`, `metric_top_left`, `metric_bottom_left`, and `metric_center` preserving `NaN`s, partial pairs, and OOB coordinates without mutation or clipping.
+  - `src/tactiq/loading/metrica.py`: reusable `load_metrica_match` (Games 1 & 2 CSV format) with optional SHA-256 verification, strict Home/Away temporal and ball agreement checks (`atol=1e-6`), sentinel `End Frame == 0` normalization retaining raw + flag, `UNKNOWN` participation default, and `inferred_gk` direction tags.
+  - `src/tactiq/visualization/pitch.py` & `animation.py`: true-aspect `mplsoccer` pitch reconstruction (`plot_frame`) and timestamp-paced GIF animation (`animate_interval`) reusing static pitch geometry with non-bridging movement trails.
+- Extended `scripts/download_metrica.py` (`--games 1 2 3`) and acquired Metrica Sample Games 2 & 3 (commit `e706dd506b360d69d9d123d5b8026e7c0236bcd8`; Game 1 untouched; all 9 raw files SHA-256 verified). Repo has no formal LICENSE file (README requests attribution and responsible use).
+- Generated `reports/data_audit/metrica_cross_match_comparison.md` via `scripts/compare_metrica_games.py`:
+  - Game 2 (`141,156` frames, `26` slots: Home 14, Away 12; `41.01%` ball missing; `0` zero `End Frame` sentinels; raw label `'Player 26'` contains a space, preserved verbatim). Both Games 1 & 2 show single-frame exact-coordinate 12-player overlaps (`6` in G1, `4` in G2) and exact player `y = ±0.05` hits (`734` in G1, `1,023` in G2).
+  - Game 3 uses FIFA EPTS (`metadata.xml` + `tracking.txt`, `143,761` lines, `35` players, `25 Hz`, `105×68` normalized, `32.22%` ball NaN lines) + nested JSON events (`3,620` events including `CARRY`: `1,395`). Adapter deferred.
+- Generated `reports/figures/game_1_first_reconstruction.png` (Frame 34336), 3 diagnostic figures (`game_1_diag_missing_ball.png` f=1925, `game_1_diag_sub_overlap.png` f=46706, `game_1_diag_oob_player.png` f=8976), and 10 s clip `reports/figures/game_1_clip_10s.gif` (Frames 34211–34461, `1.83 MiB`, PillowWriter since `ffmpeg` is absent). Visually verified all 4 PNGs.
+- Updated and executed `notebooks/01_data_exploration.ipynb` via `jupyter nbconvert --execute` (`92 KB`, using relative URL for GIF to avoid base64 bloat).
+- Benchmarks (macOS arm64, Python 3.12.16, NumPy 2.5.5): Game 1 load + SHA-256 `0.210 s`; resident `f32` `42.80 MiB` (`42.04 MiB` arrays + `0.759 MiB` events); 10,000 ID lookups `15.99 µs/frame`; full-match transform `0.0651 s`; 10 s GIF `6.67 s`.
+- Updated research docs (`research/decisions.md`, `mathematical_foundations.md`, `limitations.md`, `docs/architecture.md`, `tracking_representation.md`, `dataset_catalog.md`, `ROADMAP.md`, `PROJECT_STATUS.md`) with explicit epistemic distinctions (nonuniform missingness vs MNAR, recorded outputs vs ground truth, suspected export artifacts vs confirmed behavior, possible clamping vs provider docs, event discrepancies vs proven tagging errors).
+- Validation: `ruff check .` passed; `ruff format --check .` passed (44 files); `pytest -v` passed (**28 passed, 0 failed, 0 skipped** in `2.64s`); all 9 raw files verified unchanged; `git ls-files data/raw/` empty. Note: caught and fixed an `axis=1` vs `axis=-1` bug in the synthetic test fixture helper during test execution, caught by `TrackingData._validate()`.
+- Deferred / next step: Metrica Game 3 EPTS adapter, MP4 encoder (`ffmpeg`), persistent derived caches, and Phase 2 spatial mathematical modeling (pending design discussion). No commits or pushes performed.
+
+## 2026-12-21 — Phase 2 Core: spatial metrics & kinematics (`src/tactiq/metrics/`)
+
+Objective: implement and test `team_shape.py` and `kinematics.py` in `float64` `metric_center` coordinates on synthetic fixtures and Metrica Games 1 & 2, keeping raw `TrackingData` immutable and deferring Game 3 EPTS, notebooks, and ML.
+
+- Created `src/tactiq/metrics/__init__.py`, `team_shape.py`, `kinematics.py`, and `tests/test_metrics.py`.
+- Key bug caught by real-data integration test: initial naive duplicate-coordinate deduplication fired on ordinary 11-player frames where distinct players share identical moving coordinates (G1: `2,585` H / `820` A; G2: `2,417` H / `448` A), erroneously dropping a 10th outfield player. Fixed by deduplicating exact pairs strictly when `raw_team_obs > max_team_players` (`11`), yielding exact substitution overlap counts (`3, 3` in G1; `3, 1` in G2) while reporting `colocated_normal_frames` explicitly in `TeamShapeMetadata`.
+- Key empirical anomalies uncovered without clipping/filtering:
+  - Raw player speed quantiles are realistic (`med = 1.35 / 1.37 m/s`, `p99 = 6.22 / 6.04 m/s`, `p99.9 = 8.05 / 8.05 m/s`), while extremes reach `478.05 m/s` (G1 `f=71279–71282`, `Player3`) and `181.94 m/s` (G2 `f=67960–67964`, `Player15`) during provider halftime side-swap transitions in early Period 2 (pre-kickoff).
+  - Raw ball speed spikes reach `660.43 m/s` (G1 `f=77580–77581`) and `348.56 m/s` (G2 `f=8147–8148`) from 1-frame teleports.
+  - Game 2 Away max raw width hits `74.80 m` (`68 × 1.10`, simultaneous `±0.05` y bounds) vs `60.46 m` trimmed `p5–p95`.
+- Runtimes (macOS arm64, Python 3.12.16, NumPy 2.5.5): `compute_team_shape` `~6.1–6.4 s`/team (dominated by `scipy.spatial.ConvexHull` over ~145k frames); `compute_kinematics` `0.14–0.16 s`/match.
+- No commits or pushes performed; Game 3 EPTS adapter remains deferred.
+
+## 2026-12-21 — Phase 2.5: active-play state & kinematic quality flagging (`src/tactiq/quality/`)
+
+Objective: add non-destructive kinematic quality flags, pre-kickoff window masking, and conservative estimated `PlayState` classification without modifying raw `TrackingData` or metric outputs.
+
+- Created `src/tactiq/quality/__init__.py`, `flags.py`, `play_state.py`, and `tests/test_quality.py`.
+- Handled Metrica event nuances discovered during inspection: Game 1 row 0 `KICK OFF` zero end-frame sentinel (`end_frame_id=<NA>`, `start_frame_id=1`) anchored cleanly on `start_frame_id`; Game 2 P2 first kickoff labeled `KICK OFF-RETAKEN` (`frame_id=67992`), matched via substring `"KICK OFF"`.
+- Verified findings on Games 1 & 2:
+  - Game 1: `866` pre-kickoff frames (P2 `71269–72134`, containing `Player3` halftime jump `71279–71282`); `386` implausible player-speed player-frames (`381` frames: `16` pre-KO, `365` outside); `137` implausible ball-speed frames (all outside pre-KO, catching `77580–77581`). Player speed `p99.9` / `max`: `8.05 / 478.05` → `8.06 / 69.48` (excl. pre-KO) → `7.98 / 11.98` (excl. pre-KO + flag).
+  - Game 2: `100` pre-kickoff frames (P1 `1–50`, P2 `67942–67991`, containing `Player15` halftime jump `67960–67964`); `996` implausible player-speed player-frames (`955` frames: `39` pre-KO, `916` outside); `129` implausible ball-speed frames (all outside pre-KO, catching `8147–8148`). Player speed `p99.9` / `max`: `8.05 / 181.94` → `8.02 / 87.31` (excl. pre-KO) → `7.77 / 11.99` (excl. pre-KO + flag).
+  - Estimated `PlayState`: G1 `57.98%` active (`84,074`) / `32.95%` stoppage (`47,785`) / `8.47%` unknown (`12,281`) / `0.60%` pre-KO (`866`); G2 `58.39%` (`82,425`) / `34.83%` (`49,161`) / `6.71%` (`9,470`) / `0.07%` (`100`).
+- No commits or pushes performed; Game 3 EPTS adapter and ML clustering remain deferred.
+
+## 2026-12-21 — Phase 3 Core: classical clustering baseline & partial-observability masking benchmark
+
+Objective: build compact 1 Hz team-state features, leakage-free K-Means/GMM baselines (`k ∈ {3,4,5,6}`), cross-match evaluation (G1↔G2), and seeded masking/noise benchmark without mutating source arrays or adding Game 3 EPTS / deep learning.
+
+- Created `src/tactiq/features/team_state.py`, `src/tactiq/discovery/baseline.py`, `src/tactiq/experiments/masking_benchmark.py` (with `__init__.py` exports), `tests/test_discovery.py`, and `scripts/run_phase3_baseline.py`.
+- Note: `orient_attack_direction=True` rotates Period 2 `-x`-attacking centroids 180° around center so `+x` consistently points forward across halves/matches (flagged via `uses_inferred_attack_direction`). `masking_benchmark.py` extracts compact `{t-1, t, t+1}` neighborhoods around reference timestamps so full central-difference kinematics match verbatim at ~15× faster runtime, and uses `min_players_eval=3` so coverage loss under 30% dropout is measured transparently alongside ARI/MAE.
+- Measured results (G1 `6,718` 1 Hz active rows; G2 `6,587` rows):
+  - `k=4` cross-match: G1→G2 KM sil `0.223 → 0.232`, GMM sil `0.178 → 0.174`, H `0.236 → 0.240`; G2→G1 KM sil `0.232 → 0.210`, GMM sil `0.192 → 0.147`, H `0.273 → 0.318`.
+  - Masking benchmark (fit G1 `k=4`, eval degraded G2, `seed=42`): `rand_0`/`noise_0` exact (`ARI=1.000`, `MAE=0.00`); `rand_10` (`10.0%` drop: KM ARI `0.825`, GMM ARI `0.734`, `b_W=-1.09 m`) vs `edge_26m` (`9.9%` drop: KM ARI `0.667`, GMM ARI `0.509`, `b_W=-5.30 m`); `edge_18m` (`28.4%` drop: KM ARI `0.343`, GMM ARI `0.228`, `b_W=-14.03 m`, `H=0.136`, `dH=-0.105` — overconfident under shift); `noise_0.5m` (`MAE_W=0.40 m`, `MAE_S=9.05 m/s` from unsmoothed i.i.d. finite-difference noise amplification → KM ARI `-0.001`, GMM ARI `0.017`, `dH=-0.216`).
+- Limitations: only 2 matches (limited cluster interpretability and cross-team generalization); single seed (`42`) reported in summary script; Gaussian noise applied i.i.d. per frame without temporal correlation or Savitzky-Golay smoothing.
+- No commits or pushes performed; Game 3 EPTS adapter and deep learning remain deferred.
+
+## 2026-12-21 — Phase 3.5: feature-set ablations & Mahalanobis OOD diagnostic
+
+Objective: confirm all 41 tests pass, compare `full_raw` vs `shape_only` vs `full_savgol` (`window_length=11`, `polyorder=2` on `(vx, vy)`), and add `mean_n_observed` + minimum GMM component Mahalanobis distance diagnostics.
+
+- Full baseline `pytest -v`: **41 passed in 29.84 s**.
+- Added `min_mahalanobis_distances` (`src/tactiq/discovery/baseline.py`, exported in `__init__.py`, verified against `scipy.spatial.distance.mahalanobis` to `1e-10`). Extended `src/tactiq/experiments/masking_benchmark.py` with `mean_n_observed`, `ref/deg_mean_min_mahalanobis`, `mahalanobis_delta`, and optional `savgol_window` / `savgol_polyorder` (automatically expanding local neighborhood radius to `window//2 + 1`).
+- Created and executed `scripts/run_phase3_ablations.py` (G1 `k=4` → degraded G2, `seed=42`, 10 conditions; 3m16s total).
+- Key results:
+  - `min_mahalanobis_distances` reliably flags both `edge_18m` (`full_raw`: `2.69 → 5.10`, `+2.41`) and `noise_0.5/1.0/2.0m` (`7.97 / 18.13 / 40.02`) even when GMM entropy falsely collapses (`0.240 → 0.136 / 0.024 / 0.004 / 0.000`).
+  - `shape_only` dominates under i.i.d. position noise (`noise_0.5/1.0/2.0m` KM ARI `0.949 / 0.896 / 0.801`; GMM ARI `0.926 / 0.864 / 0.717`), `full_savgol` cuts speed MAE ~4.3–6× vs `full_raw` (`1.53 / 4.15 / 9.92` vs `9.05 / 20.03 / 42.18 m/s`) rescuing `noise_0.5m` (`KM 0.506`, `GM 0.702`) before failing at `1.0–2.0 m`, while `full_raw`/`full_savgol` slightly outperform `shape_only` under dropout (`rand_20`: KM `0.701/0.699` vs `0.655`; `edge_18m`: `0.343/0.345` vs `0.293`).
+- Limitations: single match pair (G1→G2), single seed (`42`), i.i.d. Gaussian noise rather than temporally correlated CV jitter, SavGol applied to velocity vectors rather than positions. No commits or pushes performed.
+
+## 2026-12-21 — Phase 4: Game 3 FIFA EPTS adapter (`src/tactiq/loading/metrica_epts.py`)
+
+Objective: implement a custom zero-`kloppy` FIFA EPTS loader for Metrica Sample Game 3 returning the exact same read-only `TrackingData` schema, verify all 3 matches pass through Phase 2/2.5 modules, and document EPTS quirks.
+
+- Created `src/tactiq/loading/metrica_epts.py` (exported from `tactiq.loading`) and `tests/test_metrica_epts.py`. Added `"CARRY"` to `_is_active_trigger` in `src/tactiq/quality/play_state.py`.
+- Key EPTS schema quirks handled:
+  - 11 dynamic `<DataFormatSpecification startFrame="..." endFrame="...">` blocks remap the 22 positional tokens per line across substitutions into 35 stable player slots (`FIFATMA`→`home`, 17 slots; `FIFATMB`→`away`, 18 slots).
+  - `tracking.txt` omits timestamps; derived as `frame_id / FrameRate` (`25 Hz`, verified to `9.095e-13 s` against `events.json`).
+  - JSON `subtypes` appear in 3 shapes (`null`, single `dict`, `list[dict]`) — normalized to `NaN` / name / `"-"`-joined string while preserving `subtypes_raw`.
+  - No 1-frame substitution overlaps (`TEAM_COUNT_GT_11=0`, `ov_dedup=0`) and no `y = ±0.05` clamping (`y min = -0.07787`, `0` hits), unlike legacy CSV Games 1 & 2.
+- Verified Game 3 summary: `(143761, 35, 2) float32`, `53.53 MiB` resident, `0.97 s` load w/ SHA-256 verify, `32.22%` ball missing, `3,620` events (`CARRY`: `1,395`), inferred GK directions match XML declarations exactly (`home`: `-x`/`+x`, `away`: `+x`/`-x`). Raw player speed max `47.47 m/s` → `38.00 m/s` (excl. pre-KO) → `11.98 m/s` (excl. pre-KO + flag). `PlayState`: `67.77%` active / `23.59%` stoppage / `8.09%` unknown / `0.55%` pre-KO.
+- No commits or pushes performed; deep learning remains deferred.
+
+## 2026-12-21 — Phase 4.5: 3-match LOMO evaluation & publication-ready figures
+
+Objective: execute leave-one-match-out (LOMO) cross-match evaluation across Metrica Games 1, 2 (CSV), and 3 (FIFA EPTS), run the hardest unseen cross-schema masking benchmark (`G1+G2 → degraded G3`), save structured results, and generate 3 publication-ready 300-dpi figures.
+
+- Created `scripts/run_phase4_3match_eval.py`, `scripts/plot_phase4_figures.py`, `reports/phase4_3match_results.json` (`253.9 s`), and 3 visually inspected PNGs under `reports/figures/phase4/` (`fig1_dropout_asymmetry.png` `348 KiB`, `fig2_entropy_vs_mahalanobis.png` `230 KiB`, `fig3_lomo_stability.png` `202 KiB`).
+- 1 Hz `ACTIVE_ESTIMATED` row counts: `G1=6,718`, `G2=6,587`, `G3=7,785` (`21,090` total).
+- Confirmed all 3 research findings generalize to unseen EPTS `G3`:
+  - **LOMO (`k=4`):** `full_raw` KM sil `0.224→0.213` (`G1+G2→G3`), `0.222→0.233` (`G1+G3→G2`), `0.219→0.219` (`G2+G3→G1`).
+  - **`H4` (edge > random):** `edge_22m` (`22.0%` drop: KM ARI `0.429`, width bias `-10.88 m`) degrades worse than even `rand_30` (`30.1%`: `0.479`, `-4.01 m`).
+  - **`H6` (entropy miscalibration) & Mahalanobis OOD:** `edge_18m` drops entropy (`-0.103` `full_raw`, `-0.207` `shape_only`) while `dM_min` rises `+2.88` to `+3.02`; `noise_0.5–2.0m` collapses `full_raw` entropy to `0.000–0.001` (`dH≈-0.304`) while `dM_min` spikes `+5.53 / +15.89 / +37.42`.
+  - **`shape_only` noise robustness:** `noise_0.5/1.0/2.0m` holds KM ARI `0.940 / 0.885 / 0.779` (`GMM ARI: 0.894 / 0.783 / 0.612`).
+- Limitations: 3 matches total (single competition sample), single seed (`42`), i.i.d. position noise rather than temporally correlated CV jitter. No commits or pushes performed.
+
+## 2026-12-22 — Phase 5: frame-level error-detection AUROC & paper draft skeleton
+
+Objective: quantify frame-level GMM error-detection AUROC for predictive entropy `H`, min-Mahalanobis `dM_min`, and `missing_count` across `G1+G2 → degraded G3` (`rand_20`, `edge_18m`, `noise_0.5/1.0/2.0m`), save JSON results, and draft `docs/paper_draft.md`.
+
+- Created `scripts/run_phase5_ood_auroc.py`, `reports/phase5_ood_auroc.json` (`158.6 s`), and `docs/paper_draft.md` (grounded solely in verified repo metrics; primary-literature review noted open).
+- Key regime-dependent finding: no single detector dominates across all perturbations:
+  - `edge_18m` (`61.9–68.1%` err): `H` fails (`0.364–0.502`, inverted on `shape_only`), while `dM_min` (`0.762–0.770`) and `missing_count` (`0.801–0.812`) separate errors cleanly.
+  - `rand_20` (`28.8–29.9%` err): `missing_count` (`0.690–0.736`) outperforms `H` (`0.592–0.676`) and `dM_min` (`0.615–0.675`).
+  - `shape_only` `noise_0.5/1.0/2.0m` (`4.1–16.9%` err, on-manifold): `H` excels (`0.902 / 0.874 / 0.791`) while `dM_min` sits near chance (`0.476–0.504`).
+  - `full_raw` `noise_0.5–2.0m` (`86.5–86.6%` err, catastrophic uniform shift): within-batch AUROC collapses for all detectors (`≤0.503`) despite massive dataset-level `dM_min` shift (`+5.53` to `+37.42`).
+- No commits or pushes performed; deep learning remains deferred.
+
+## 2026-12-22 — Phase 5.5: temporal smoothing baseline & composite uncertainty score
+
+Objective: evaluate lightweight temporal smoothing (`maj_5`, `maj_11`, Markov-Viterbi fit strictly on `G1+G2`) and leakage-free composite uncertainty detectors (`rank_avg`, `LogisticRegression` fit strictly on self-degraded `G1+G2`) on unseen `G3` EPTS.
+
+- Created `scripts/run_phase5_5_temporal_and_composite.py` and `reports/phase5_5_results.json` (`80.7 s`). Updated `docs/paper_draft.md` with Section 4.4.
+- Temporal smoothing: `maj_11` halves clean flicker (`5.69→2.77/min` `full_raw`, `7.26→3.35/min` `shape_only`) and lifts `rand_20` GMM ARI (`0.397→0.584` `full_raw`, `0.388→0.519` `shape_only`), while systematic `edge_18m` bias stays flat (`0.061→0.052`, `0.139→0.156`).
+- Composite uncertainty: `full_raw` `rank_avg` wins both dropout regimes (`rand_20: 0.801`, `edge_18m: 0.825`); `shape_only` `logreg` (`coef=[0.842, -0.153, 1.904]`) balances all 4 regimes (`0.751 / 0.790 / 0.896 / 0.789`). `full_raw` `logreg` (`[-0.053, 0.824, 0.047]`) was dominated by noise-collapse errors during `G1+G2` fitting.
+- No commits or pushes performed; deep learning remains deferred.
