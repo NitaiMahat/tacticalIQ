@@ -1,6 +1,11 @@
 # Project status
 
-Last updated 2026-12-23. **Phase 16D complete** — Real-CV blockers resolved on `sample_clip_v2.json`: Hungarian tracklet stitching (`101 → 55` slots, `0` overlaps), dead-ID guard (`0` trailing fills), and 2×2 tiled ball detection (`4.4% → 64.9%` `OBSERVED` + `234` sidecar bridges = `96.1%` total, max step `35.2 m/s`); audited via `reports/phase16d_cv_audit.json` & `fig13_phase16d_before_after.png`.
+Last updated 2026-12-23. **Stage 3b complete (Phases 0–16D integrated in paper draft)** — Added **Section `4.9`** (`BroadcastCVExtras` contract, real `30.0 s` Bundesliga broadcast clip, ByteTrack fragmentation & dead-ID guard audit, `2×2` tiled ball detection, `fig11–fig13`) and updated Section `9` (`Phases 3–16D`) in [`docs/paper_draft.md`](docs/paper_draft.md).
+
+## Completed (Stage 3b — Paper Draft Integration)
+
+- Integrated **Section `4.9` (End-to-end broadcast computer vision pipeline & real-video audit)** into [`docs/paper_draft.md`](docs/paper_draft.md), updating the status header to `Phases 0–16D` (`13` verified 300-dpi figures `fig1–fig13`), linking `broadcast_cv.py`, `cv_postprocess.py`, `phase16b/16c/16d` JSONs, and `fig11–fig13`, and including the full Phase 16D before-vs-after table.
+- Updated **Section `9` Reproducibility Table** to cover `Phases 3–16D`.
 
 ## Completed (Phase 16D)
 
@@ -315,4 +320,4 @@ Last updated 2026-12-23. **Phase 16D complete** — Real-CV blockers resolved on
 
 - **Deferred to Stage 3b / 4:** Broadcast CV / raw video pipeline, MP4 encoding (`ffmpeg` absent), persistent derived caches, cross-league expansion beyond A-League, shared BHITK/BroadTrack homography drift, and PyTorch sequence architectures (e.g., Set Transformer / GRU) if multi-second `> 1.5 s` gaps justify installing PyTorch.
 - **Open literature items:** Complete `[PENDING EXTERNAL VERIFICATION]` checks listed in [`docs/literature_review.md`](docs/literature_review.md) before camera-ready submission.
-- **Immediate next step:** Commit Phase 16D, then scale the validated Phase 16B–16D pipeline across a second/third broadcast clip (testing camera cuts, replay rejection, and longer multi-minute homography re-anchoring) before considering any learned CV keypoint or Re-ID models.
+- **Immediate next step:** Commit the Stage 3b paper-draft update, then test the validated Phase 16B–16D pipeline on a second broadcast clip containing **camera cuts/replays** and **longer multi-minute homography re-anchoring**.

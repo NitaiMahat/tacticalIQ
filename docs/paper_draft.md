@@ -1,6 +1,6 @@
 # Uncertainty-Aware Tactical Pattern Discovery Under Partial Observability: A Provenance-Preserving Benchmark on Football Tracking Data
 
-> **Status:** **Phases 0–15.5 (Stage 3a Temporal Imputation & Linear Ablation Complete)** — `23` matches across `3` schemas (`3` Metrica Sports `25 Hz` CSV/EPTS matches + all `20/20` MIT-licensed SkillCorner Open Data `10 Hz` A-League broadcast matches), `10` verified 300-dpi figures (`fig1–fig10`), and `7` web-verified primary citations ([`docs/literature_review.md`](literature_review.md)). All metrics below come directly from verified repository outputs.
+> **Status:** **Phases 0–16D (Stage 3b Broadcast CV Pipeline Integrated)** — `23` tracking matches across `3` schemas (`3` Metrica Sports `25 Hz` CSV/EPTS + all `20/20` MIT-licensed SkillCorner Open Data `10 Hz` A-League matches) plus `1` real `30.0 s` (`750`-frame, `1080p`) Bundesliga broadcast clip processed end-to-end into TactIQ, `13` verified 300-dpi figures (`fig1–fig13`), and `7` web-verified primary citations ([`docs/literature_review.md`](literature_review.md)). All metrics below come directly from verified repository outputs.
 
 ## Abstract
 
@@ -421,6 +421,35 @@ Two sharp mechanistic findings emerge: (1) **naive `linear_damped + Δc_{0,t}` (
 
 **Collective translation vs. MLP nonlinearity:** Zero-parameter `linear_damped + Δc_{0,t}` captures **`67.6%`** of the `const_vel → MLP` `full_raw` `KM ARI` gain on SkillCorner (`0.371 → 0.567` vs. `0.661`), **`91.8%`** on zero-shot Metrica G3 `camera_polygon` (`0.199 → 0.424` vs. `0.444`, virtually tying on `shape_only` and cutting `dy_world` to `+0.55 m` vs. `+0.76 m`), and **`41.1%`** on `edge_18m` (`0.293 → 0.332` vs. `0.388`). The learned MLP delivers its clearest real advantages in three areas: (i) **pointwise accuracy without double-counting** (`6.73` vs. `9.41 m` on SkillCorner `OBSERVED`, `7.25` vs. `10.17 m` on G3 `edge_18m`, `8.14` vs. `9.85 m` on G3 `camera_polygon`), (ii) **tighter `GMM ARI` and wide-edge recovery** (`+0.116` SC, `+0.086` `edge_18m`, `+0.051` `camera_polygon`), and (iii) **state-aware uncertainty monitoring (`AUC_σ = miss + σ/10`)**, improving over `linear_damped + Δc_{0,t}` by `+0.046` (SC), `+0.054` (`camera_polygon`), and **`+0.102`** (`edge_18m`) while recovering the naive `AUC_post` drop caused by filling `60–88%` of missing cells.
 
+### 4.9 End-to-end broadcast computer vision pipeline & real-video audit (`fig11–fig13`)
+
+Sources: [`src/tactiq/loading/broadcast_cv.py`](../src/tactiq/loading/broadcast_cv.py), [`src/tactiq/loading/cv_postprocess.py`](../src/tactiq/loading/cv_postprocess.py), [`reports/phase16b_cv_audit.json`](../reports/phase16b_cv_audit.json), [`reports/phase16c_cv_downstream.json`](../reports/phase16c_cv_downstream.json), [`reports/phase16d_cv_audit.json`](../reports/phase16d_cv_audit.json), [`reports/phase16d_cv_downstream.json`](../reports/phase16d_cv_downstream.json), [`fig11_phase16b_cv_overlay_check.png`](../reports/figures/phase16/fig11_phase16b_cv_overlay_check.png), [`fig12_phase16c_cv_end_to_end.png`](../reports/figures/phase16/fig12_phase16c_cv_end_to_end.png), and [`fig13_phase16d_before_after.png`](../reports/figures/phase16/fig13_phase16d_before_after.png).
+
+**Architecture & `DEC-008` provenance contract (Phase 16A):**
+To keep the core `tactiq` package lightweight and independent of PyTorch/OpenCV, we introduced a zero-CV-dependency adapter (`load_broadcast_cv_clip`) mapping standardized per-frame CV JSON outputs into read-only `TrackingData` paired with **`BroadcastCVExtras`** (`15` frozen arrays mirroring `SkillCornerExtras`: `homography_matrix`, `homography_valid`, `reproj_error_m`, `reproj_error_px`, `homography_inliers`, `homography_flags`, `camera_present`, `camera_polygon`, `player_bbox_xyxy`, `player_det_conf`, `model_player_xy`, `player_estimate_source`, `ball_det_conf`, `model_ball_xy`, and `ball_estimate_source`). A per-frame `HomographyQualityFlag` bitmask (`NO_HOMOGRAPHY`, `DEGENERATE_DET`, `LOW_INLIERS`, `HIGH_REPROJ_ERROR`, `TEAM_UNRESOLVED`, `BALL_UNRESOLVED`) masks invalid projections out of `TrackingData.player_xy`. Only directly detected observations (`is_detected=True`) on valid homographies enter `TrackingData` (`OBSERVED`, `EstimateSource.NONE`); tracker-predicted or interpolated coordinates remain `NaN`/`MISSING` in `TrackingData` and are isolated inside `BroadcastCVExtras`. `ParticipationStatus` stays `UNKNOWN`, assumed pitch dimensions (`105 × 68 m`) are labeled `assumed`, and out-of-bounds projections are preserved unclipped.
+
+**First real `30.0 s` broadcast clip (Phase 16B, `fig11`):**
+Running on Apple Silicon (`mps`, `torch 2.16.0`, `cv2 5.1.0`, `ultralytics 8.4.254`), we processed a continuous `1920 × 1080`, `25.0 fps`, `750`-frame Bundesliga broadcast clip (`data/raw/video/sample_clip.mp4`, gitignored) in `53.4 s` using pretrained `yolo11n.pt` + built-in Ultralytics ByteTrack (`imgsz=1280`, `conf=0.20`). An automated frame-0 anchor homography (`H₀`, white-line Huber fitting + center-circle ellipse nonlinear refinement) achieved **`0.365 m`** center-circle radial RMSE (`2,030` inliers). Propagating `H_t` via pitch-plane Shi-Tomasi corners + forward-backward PyrLK (`FB < 1.5 px`, player boxes masked) maintained `750/750` valid frames (`inliers`: `min=90`, `med=170`, `max=449`; **frame-to-frame** median residual `0.164 px` / `0.0071 m`, `p95 = 0.336 px` / `0.0139 m` across frames `1–749`; note this reports frame-to-frame jitter, not cumulative absolute drift, which visual inspection confirms remains within a few pixels across `t = 0, 10, 20, 30 s` in `fig11`). Two-cluster CIELAB/HSV jersey K-Means (using lowest HSV saturation `S` rather than lightness `L` to avoid swapping bright neon-lime with white) cleanly separated `team_white` (`10.25/fr`), `team_lime` (`10.76/fr`), and `unknown` referees/goalkeeper/staff (`2.45/fr`, flagged `TEAM_UNRESOLVED`). All `17,588` player cells were directly `OBSERVED` (`EstimateSource.NONE`, `0` model-estimated, `0` extrapolated).
+
+**Downstream metrics & ByteTrack fragmentation audit (Phase 16C, `fig12`):**
+Feeding `sample_clip.json` directly through TactIQ yielded `750/750` valid `25 Hz` spatial frames (`team_white`: `W_trim = 45.47 m`, `L_trim = 33.58 m`, `spread = 18.10 m`, `convex_hull = 1,255.22 m²`; `team_lime`: `W_trim = 33.43 m`, `L_trim = 27.18 m`, `spread = 13.58 m`, `convex_hull = 769.88 m²`; attacking directions applied on an in-memory view only, labeled `inferred_gk`). Zero-shot projection onto the frozen Metrica `G1+G2` `k=4` baseline populated all `4` clusters (`full_raw`: `58/60` valid, `KM = {0:14, 1:10, 2:15, 3:19}`, **`dM_min med = 3.21`**, `p95 = 4.60`, `H = 0.418`; `shape_only`: `60/60` valid, `KM = {0:7, 1:18, 2:22, 3:13}`, **`dM_min med = 3.12`**, `p95 = 3.92`, `H = 0.283`). Crucially, auditing un-stitched ByteTrack IDs (`101` raw slots, `0` internal gaps `> 1.5 s`, `62` trailing dead ends) exposed a severe real-CV failure mode: **unguarded `const_vel` placed `1,958 / 2,333` (`83.9%`) fills onto trailing dead tracklet IDs, and unguarded `MLP` placed `15,579 / 15,579` (`100.0%`) fills onto dead IDs.** On a controlled `4.0 s` mask of the clip's longest continuous tracklet `trk_16` (`12.0–15.96 s`, zero CV training data), `const_vel` (`≤ 1.5 s`, `37 fr`) achieved `RMSE = 1.32 m` while `MLP` (`> 1.5 s`, `63 fr`) achieved **`4.58 m`** vs. zero-anchor `5.80 m` (with `σ_cal = 1.74 m`, under-covering this single out-of-distribution sprint).
+
+**Re-ID tracklet stitching, dead-ID guard & `2×2` tiled ball detection (Phase 16D, `fig13`):**
+We resolved both Phase 16C blockers without altering `sample_clip.json`: (i) deterministic Hungarian offline stitching (`stitch_tracklets`, enforcing strict non-overlap, team compatibility, kinematic sprint gates, and CIELAB/HSV appearance similarity) plus an explicit internal-gap-only boundary guard (`filter_imputation_to_internal_gaps`); and (ii) `2×2` overlapping tiled `yolo11n.pt` ball detection (`imgsz=1024`, `conf=0.14`, MPS) with cross-tile deduplication, size gating, data-driven static-FP rejection (`207` painted-spot FPs dropped), and DP kinematic ball linking (`≤ 42 m/s`), storing short internal `≤ 1.0 s` bridges strictly in `BroadcastCVExtras.model_ball_xy` (`INTERPOLATED`).
+
+| Metric (`sample_clip.mp4`, `750` frames, `30.0 s`) | Phase 16B/C (Raw) | Phase 16D (`sample_clip_v2.json`) |
+| --- | ---: | ---: |
+| Player track slots (`white / lime / unknown`) | `101` (`48 / 35 / 18`) | **`55`** (`27 / 18 / 10`; `46` merges, `0` overlaps) |
+| `const_vel` trailing dead-ID fills *(internal kept)* | `1,958` *(`375`)* | **`0`** *(`900`)* |
+| `MLP` trailing dead-ID fills *(internal kept)* | `15,579` *(`0`)* | **`0`** *(`314`)* |
+| Ball `OBSERVED` (`EstimateSource.NONE`) | `33 / 750` (`4.4%`) | **`487 / 750` (`64.9%`)** *(`med = 7.49`, `max = 35.19 m/s`)* |
+| Ball sidecar `INTERPOLATED ≤ 1.0 s` (`model_ball_xy`) | `0` | **`234`** frames *(`96.1%` combined coverage)* |
+| `BALL_UNRESOLVED` frames | `717 / 750` | **`263 / 750`** (`-63.3%`) |
+| `TEAM_UNRESOLVED` frames | `748 / 750` | `748 / 750` *(refs/GK/staff visibly present)* |
+| Zero-shot Metrica `G1+G2` `dM_min` med (`full / shape`) | `3.21 / 3.12` | **`3.21 / 3.12`** *(identical)* |
+
+*Real-CV scope caveats:* Single continuous `30.0 s` clip with no camera cuts/replays yet; `18` tiny `< 1 s` flicker/duplicate tracklet fragments remain honestly preserved inside the `55` stitched slots; and `sample_clip.mp4` carries an assumed `105 × 68 m` pitch scale.
+
 ## 5. Consolidated Findings Matrix
 
 | Core Claim | Exact Verified Metric | Dataset / Split | Figure |
@@ -465,7 +494,7 @@ Across `23` verified matches spanning `3` tracking schemas, we demonstrate that 
 2. **Shared homography drift & conformal monitoring:** Replace isotropic AR(1) jitter with shared camera-homography covariance parameterized from BHITK/BroadTrack-style estimators, and test conformal/density-ratio shift detectors alongside `H`, `dM_min`, and `missing_count`.
 3. **Cross-league & broadcast CV expansion:** Complete the remaining `[PENDING EXTERNAL VERIFICATION]` citations in [`docs/literature_review.md`](literature_review.md), validate across additional competitions beyond the A-League, and connect an end-to-end broadcast CV pipeline (Stage 3) directly into the same `DEC-008` tracking contract.
 
-## 9. Reproducibility Table (Phases 3–15.5)
+## 9. Reproducibility Table (Phases 3–16D)
 
 All commands run from the repository root using `.venv/bin/python`. Every figure and JSON path listed below was verified non-empty on disk (`2026-12-23`).
 
@@ -484,3 +513,7 @@ All commands run from the repository root using `.venv/bin/python`. Every figure
 | 13 | `.venv/bin/python scripts/run_phase13_skillcorner_20m.py` + `plot_phase13_figure.py` | `42` | `107.00` | [`phase13_skillcorner_20m.json`](../reports/phase13_skillcorner_20m.json) | `fig9` |
 | 15 | `.venv/bin/python scripts/run_phase15_temporal_eval.py` + `plot_phase15_figure.py` | `42` | `183.60` | [`phase15_temporal_eval.json`](../reports/phase15_temporal_eval.json) | `fig10` |
 | 15.5 | `PYTHONPATH=. .venv/bin/python scripts/run_phase15_5_linear_ablation.py` | `42` | `170.30` | [`phase15_5_linear_ablation.json`](../reports/phase15_5_linear_ablation.json) | — |
+| 16A | `.venv/bin/python scripts/audit_broadcast_cv_clip.py --clip-json <json>` | — | CLI | *(contract + unit tests)* | — |
+| 16B | `.venv/bin/python scripts/run_phase16b_cv_pipeline.py` + `audit_broadcast_cv_clip.py` | `42` | `53.40` | [`phase16b_cv_audit.json`](../reports/phase16b_cv_audit.json) | `fig11` |
+| 16C | `.venv/bin/python scripts/run_phase16c_cv_downstream.py` + `plot_phase16c_figure.py` | `42` | `57.30` | [`phase16c_cv_downstream.json`](../reports/phase16c_cv_downstream.json) | `fig12` |
+| 16D | `.venv/bin/python scripts/run_phase16d_cv_fixes.py` + `audit_broadcast_cv_clip.py` + `plot_phase16d_figure.py` | `42` | `86.78` | [`phase16d_cv_audit.json`](../reports/phase16d_cv_audit.json), [`phase16d_cv_downstream.json`](../reports/phase16d_cv_downstream.json) | `fig13` |

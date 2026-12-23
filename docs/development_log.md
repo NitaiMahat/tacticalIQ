@@ -356,3 +356,11 @@ Objective: resolve the two real-CV blockers from Phase 16C on `sample_clip.mp4` 
 - Created `scripts/run_phase16d_cv_fixes.py` (`86.8 s` on MPS) → `data/derived/cv_clips/sample_clip_v2.json`, `reports/phase16d_cv_audit.json`, `reports/phase16d_cv_downstream.json`, and `scripts/plot_phase16d_figure.py` → `reports/figures/phase16/fig13_phase16d_before_after.png` (`300 dpi`, Okabe-Ito, visually inspected).
 - Verified before-vs-after: slots `101 → 55` (`46` merges, `0` overlaps; `white 48→27`, `lime 35→18`, `unknown 18→10`), trailing dead-ID fills `CV 1,958 → 0` (internal `375 → 900`) and `MLP 15,579 → 0` (internal `0 → 314`), ball `OBSERVED` `33 (4.4%) → 487 (64.9%)` (`207` static FPs dropped, `med 7.49 m/s`, `max 35.19 m/s`) + `234` sidecar `INTERPOLATED ≤ 1.0 s` bridges (`BALL_UNRESOLVED 717 → 263/750`), zero-shot Metrica `G1+G2` `dM_min med` identical (`3.21 full / 3.12 shape`).
 - Updated `PROJECT_STATUS.md`. No commits, pushes, or raw data mutations performed.
+
+## 2026-12-23 — Stage 3b paper draft integration: Section 4.9 (`Phases 16A–16D`)
+
+Objective: integrate the complete Phase 16A–16D broadcast CV pipeline, provenance audit, ByteTrack dead-ID findings, and Re-ID/ball fixes into `docs/paper_draft.md` (`fig11–fig13`) without altering any Phase 2–16D outputs.
+
+- Updated `docs/paper_draft.md` header (`Phases 0–16D`, `13` verified figures `fig1–fig13`), added **Section `4.9`** covering Phases `16A` (`BroadcastCVExtras`, `HomographyQualityFlag`), `16B` (`sample_clip.mp4`, `H₀=0.365 m`, PyrLK `0.71 cm` frame-to-frame, HSV `S` clustering, `fig11`), `16C` (`team_white`/`team_lime` metrics, zero-shot `dM_min=3.21/3.12`, unguarded dead-ID fills `83.9%` / `100%`, `trk_16` `4.0 s` mask, `fig12`), and `16D` (full before-vs-after table, `fig13`), plus explicit real-CV caveats.
+- Extended **Section `9` Reproducibility Table** to `Phases 3–16D` (`16A–16D` rows with commands, runtimes, JSONs, and `fig11–fig13`).
+- Updated `PROJECT_STATUS.md`. No commits, pushes, or raw data mutations performed.
