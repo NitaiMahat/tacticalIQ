@@ -1,6 +1,14 @@
 # Project status
 
-Last updated 2026-12-23. **Phase 15.5 complete** — Linear damped-velocity + `Δc_{0,t}` ablation saved ([`reports/phase15_5_linear_ablation.json`](reports/phase15_5_linear_ablation.json)) and Section `4.8` + `fig10` integrated into [`docs/paper_draft.md`](docs/paper_draft.md) (`10` verified figures `fig1–fig10`).
+Last updated 2026-12-23. **Phase 16A complete** — Broadcast-CV environment audited (`cv2`/`ultralytics`/`torch`/`supervision`/`ffmpeg` absent on `macOS arm64`), zero-bloat [`src/tactiq/loading/broadcast_cv.py`](src/tactiq/loading/broadcast_cv.py) contract (`BroadcastCVExtras` + `HomographyQualityFlag` + `summarize_cv_clip_audit`) implemented & unit-tested ahead of the first real 30–60 s clip.
+
+## Completed (Phase 16A)
+
+- **CV environment audit (`macOS-26.7.3-arm64`, Python `3.12.16`):** Only `PIL 13.0.0` is installed alongside core scientific packages; `cv2`, `ultralytics`, `supervision`, `torch`, `torchvision`, `onnxruntime`, `timm`, and `ffmpeg` are **not** installed. Zero local video clips or model weights found under `data/` or `reports/`.
+- Created [`src/tactiq/loading/broadcast_cv.py`](src/tactiq/loading/broadcast_cv.py) (zero external CV deps, exported from `src/tactiq/loading/__init__.py`) mirroring `SkillCornerExtras`:
+  - `BroadcastCVExtras` (all `15` arrays frozen read-only), `HomographyQualityFlag` (`NO_HOMOGRAPHY`, `DEGENERATE_DET`, `LOW_INLIERS`, `HIGH_REPROJ_ERROR`, `TEAM_UNRESOLVED`, `BALL_UNRESOLVED`), `project_pixel_points`, `compute_camera_polygon`, `load_broadcast_cv_clip`, and `summarize_cv_clip_audit`.
+  - Strict `DEC-008` provenance: only directly detected (`is_detected=True`) observations on `homography_valid=True` frames enter `TrackingData.player_xy` (`OBSERVED`, `NONE`); tracker predictions (`is_detected=False`) stay `NaN`/`MISSING` in `TrackingData` and live in `BroadcastCVExtras.model_player_xy` (`MODEL_ESTIMATED`/`EXTRAPOLATED`); `ParticipationStatus` remains `UNKNOWN`; OOB projections stay unclipped.
+- Created [`scripts/audit_broadcast_cv_clip.py`](scripts/audit_broadcast_cv_clip.py) and [`tests/test_broadcast_cv.py`](tests/test_broadcast_cv.py) (immutability of all 15 arrays, homography validation, vanishing/singular `NaN` guards, OOB unclipped preservation, provenance separation, JSON-serializable audit summary).
 
 ## Completed (Phase 15.5)
 
@@ -271,4 +279,4 @@ Last updated 2026-12-23. **Phase 15.5 complete** — Linear damped-velocity + `�
 
 - **Deferred to Stage 3b / 4:** Broadcast CV / raw video pipeline, MP4 encoding (`ffmpeg` absent), persistent derived caches, cross-league expansion beyond A-League, shared BHITK/BroadTrack homography drift, and PyTorch sequence architectures (e.g., Set Transformer / GRU) if multi-second `> 1.5 s` gaps justify installing PyTorch.
 - **Open literature items:** Complete `[PENDING EXTERNAL VERIFICATION]` checks listed in [`docs/literature_review.md`](docs/literature_review.md) before camera-ready submission.
-- **Immediate next step:** User commits Phases 15 + 15.5; next logical experiment is either a clean `delta_c_only` / residual-velocity ridge baseline or moving into broadcast CV / Stage 3b.
+- **Immediate next step:** Install optional lightweight CV stack (`opencv-python-headless`, `ultralytics` or `onnxruntime`, `supervision`) only when ready to process the first 30–60 s broadcast clip, emit the standardized clip JSON, and run `scripts/audit_broadcast_cv_clip.py`.

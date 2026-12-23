@@ -317,3 +317,11 @@ Objective: isolate how much of Phase 15's `> 1.5 s` recovery comes from collecti
 - Key RMSE decomposition (`OBSERVED`-only `n=12,000`, `1.5–15.0 s`): `zero_anchor 15.87 m`, `damped_vel_only 14.37 m` (`16.3%`), `delta_c_only 8.22 m` (`83.8%`), `linear_damped + Δc_{0,t} 9.41 m` (`70.7%` — worse than `delta_c_only` due to double-counting collective team motion), `const_vel + MLP 6.73 m`.
 - Downstream `gt_1p5s_frames`: `linear_damped + Δc_{0,t}` captures `67.6%` (SC `KM ARI`), `91.8%` (G3 `camera_polygon`, `dy_world=+0.55 m`), and `41.1%` (G3 `edge_18m`) of the `const_vel → MLP` jump, while MLP clearly leads on RMSE (`6.73` vs `9.41 m`), `GMM ARI` (`+0.051` to `+0.116`), heteroscedastic uncertainty correlation (`ρ=0.673` vs `0.457`), and `AUC_σ` (`+0.046` to `+0.102`).
 - Updated `docs/paper_draft.md` (status `Phases 0–15.5`, Section `4.8`, `fig10` link, Section `9` `Phases 3–15.5`) and `PROJECT_STATUS.md`. No commits, pushes, broadcast CV, or raw data mutations performed.
+
+## 2026-12-23 — Phase 16A: single-clip broadcast CV environment audit & pipeline contract
+
+Objective: audit local CV dependencies, define a zero-bloat read-only `BroadcastCVExtras` adapter contract matching `SkillCornerExtras` (`DEC-008`), and add synthetic unit tests plus a CLI audit tool ready for the first 30–60 s broadcast clip.
+
+- Environment audit (`macOS-26.7.3-arm64`, Python `3.12.16`): `PIL 13.0.0` installed; `cv2`, `ultralytics`, `supervision`, `torch`, `torchvision`, `onnxruntime`, `timm`, and `ffmpeg` are not installed. Zero local video clips (`.mp4`/`.mov`/etc.) or CV weights found under `data/` or `reports/`.
+- Created `src/tactiq/loading/broadcast_cv.py` (exported in `src/tactiq/loading/__init__.py`) with `BroadcastCVExtras` (15 read-only frozen arrays), `HomographyQualityFlag`, `project_pixel_points`, `compute_camera_polygon`, `load_broadcast_cv_clip`, and `summarize_cv_clip_audit`. Enforces strict `OBSERVED` vs `MODEL_ESTIMATED`/`EXTRAPOLATED` separation, masks invalid homographies out of `TrackingData`, keeps `ParticipationStatus.UNKNOWN`, and preserves unclipped OOB projections.
+- Created `scripts/audit_broadcast_cv_clip.py` and `tests/test_broadcast_cv.py`. Updated `PROJECT_STATUS.md`. No commits, pushes, package installs, or raw data mutations performed.
