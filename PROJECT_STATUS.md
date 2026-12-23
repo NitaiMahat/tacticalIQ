@@ -1,6 +1,17 @@
 # Project status
 
-Last updated 2026-12-23. **Phase 16C complete** — End-to-end broadcast CV clip (`sample_clip.json`, `30.0 s`) executed cleanly through spatial metrics, zero-shot Metrica `G1+G2` `k=4` projection (`dM_min med = 3.21 / 3.12`), imputation provenance audit, and `BroadcastCVExtras` uncertainty propagation (`reports/phase16c_cv_downstream.json`, `fig12_phase16c_cv_end_to_end.png`).
+Last updated 2026-12-23. **Phase 16D complete** — Real-CV blockers resolved on `sample_clip_v2.json`: Hungarian tracklet stitching (`101 → 55` slots, `0` overlaps), dead-ID guard (`0` trailing fills), and 2×2 tiled ball detection (`4.4% → 64.9%` `OBSERVED` + `234` sidecar bridges = `96.1%` total, max step `35.2 m/s`); audited via `reports/phase16d_cv_audit.json` & `fig13_phase16d_before_after.png`.
+
+## Completed (Phase 16D)
+
+- Added [`src/tactiq/loading/cv_postprocess.py`](src/tactiq/loading/cv_postprocess.py) (zero external CV deps, exported from `src/tactiq/loading/__init__.py`) with `stitch_tracklets` (optimal Hungarian non-overlapping matching, team compatibility, kinematic sprint gate, optional CIELAB/HSV appearance gate) and `filter_imputation_to_internal_gaps` (strict dead-ID boundary guard).
+- Extended [`tests/test_broadcast_cv.py`](tests/test_broadcast_cv.py) with non-overlapping merge, incompatible-team rejection, appearance-gate rejection, and dead-ID trailing/leading reversion tests.
+- Created [`scripts/run_phase16d_cv_fixes.py`](scripts/run_phase16d_cv_fixes.py) (`86.8 s` on MPS) → `data/derived/cv_clips/sample_clip_v2.json` (`2,890.7 KiB`, preserving `sample_clip.json` untouched), [`reports/phase16d_cv_audit.json`](reports/phase16d_cv_audit.json), [`reports/phase16d_cv_downstream.json`](reports/phase16d_cv_downstream.json), and [`scripts/plot_phase16d_figure.py`](scripts/plot_phase16d_figure.py) → [`reports/figures/phase16/fig13_phase16d_before_after.png`](reports/figures/phase16/fig13_phase16d_before_after.png) (`300 dpi`, visually inspected).
+- **Before vs. after (`sample_clip.mp4`, `750` frames, `30.0 s`):**
+  - Track slots: **`101 → 55`** (`46` merges, `0` overlaps; `team_white 48→27`, `team_lime 35→18`, `unknown 18→10`; core `≥ 4 s` tracks: `15` white, `14` lime, `4` unknown; `18` tiny `< 1 s` fragments retained honestly).
+  - Dead-ID trailing fills: `const_vel` **`1,958 → 0`** (internal kept: `375 → 900`), `MLP` **`15,579 → 0`** (internal kept: `0 → 314`).
+  - Ball `OBSERVED`: **`33 (4.4%) → 487 (64.9%)`** (`207` static FPs removed, `max step speed = 35.2 m/s`, `med = 7.49 m/s`) + **`234`** `INTERPOLATED ≤ 1.0 s` sidecar bridges (`96.1%` combined); `BALL_UNRESOLVED`: **`717 → 263 / 750`**.
+  - Zero-shot Metrica `G1+G2` `k=4` preserved verbatim (`dM_min med: 3.21 full / 3.12 shape`).
 
 ## Completed (Phase 16C)
 
@@ -304,4 +315,4 @@ Last updated 2026-12-23. **Phase 16C complete** — End-to-end broadcast CV clip
 
 - **Deferred to Stage 3b / 4:** Broadcast CV / raw video pipeline, MP4 encoding (`ffmpeg` absent), persistent derived caches, cross-league expansion beyond A-League, shared BHITK/BroadTrack homography drift, and PyTorch sequence architectures (e.g., Set Transformer / GRU) if multi-second `> 1.5 s` gaps justify installing PyTorch.
 - **Open literature items:** Complete `[PENDING EXTERNAL VERIFICATION]` checks listed in [`docs/literature_review.md`](docs/literature_review.md) before camera-ready submission.
-- **Immediate next step:** Commit Phases 16B + 16C (decide whether to gitignore `data/derived/`), then address the two real-CV blockers before scaling to full broadcast matches: (1) appearance/spatial **Re-ID tracklet stitching** (collapsing `101` slots → `~22–25` identities so imputation never extrapolates dead IDs), and (2) **specialized sports-ball detection** (`ball_observed_pct: 4.4%`).
+- **Immediate next step:** Commit Phase 16D, then scale the validated Phase 16B–16D pipeline across a second/third broadcast clip (testing camera cuts, replay rejection, and longer multi-minute homography re-anchoring) before considering any learned CV keypoint or Re-ID models.

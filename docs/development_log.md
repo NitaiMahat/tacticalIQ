@@ -347,3 +347,12 @@ Objective: feed `data/derived/cv_clips/sample_clip.json` (`30.0 s`, `750` frames
 - Zero-shot Metrica `G1+G2` `k=4`: `full_raw` `58/60` valid (`KM={0:14, 1:10, 2:15, 3:19}`, `dM_min med=3.21`, `p95=4.60`, `H=0.418`); `shape_only` `60/60` valid (`KM={0:7, 1:18, 2:22, 3:13}`, `dM_min med=3.12`, `p95=3.92`, `H=0.283`).
 - Imputation & fragmentation audit: raw un-stitched `101` slots have `0` internal `>1.5 s` gaps and `62` trailing dead ends (unguarded `const_vel` puts `1,958/2,333` fills on dead IDs; `MLP` puts `15,579/15,579`). Controlled `4.0 s` mask on `trk_16` (`12–16 s`, zero CV training data): `const_vel` `RMSE=1.32 m` (`37 fr`), `MLP` `RMSE=4.58 m` vs zero-anchor `5.80 m` (`63 fr`, `σ_cal=1.74 m`).
 - Updated `PROJECT_STATUS.md`. No commits, pushes, or raw data mutations performed.
+
+## 2026-12-23 — Phase 16D: Re-ID tracklet stitching, dead-ID guard & 2×2 tiled ball detection
+
+Objective: resolve the two real-CV blockers from Phase 16C on `sample_clip.mp4` (`750` frames, `30.0 s`) without overwriting `sample_clip.json` or any Phase 2–16C outputs.
+
+- Created `src/tactiq/loading/cv_postprocess.py` (exported in `src/tactiq/loading/__init__.py`) with `stitch_tracklets` (Hungarian non-overlapping matching, team compatibility, kinematic gate, CIELAB/HSV appearance gate) and `filter_imputation_to_internal_gaps` (strict dead-ID boundary guard). Extended `tests/test_broadcast_cv.py` with stitcher + guard unit tests.
+- Created `scripts/run_phase16d_cv_fixes.py` (`86.8 s` on MPS) → `data/derived/cv_clips/sample_clip_v2.json`, `reports/phase16d_cv_audit.json`, `reports/phase16d_cv_downstream.json`, and `scripts/plot_phase16d_figure.py` → `reports/figures/phase16/fig13_phase16d_before_after.png` (`300 dpi`, Okabe-Ito, visually inspected).
+- Verified before-vs-after: slots `101 → 55` (`46` merges, `0` overlaps; `white 48→27`, `lime 35→18`, `unknown 18→10`), trailing dead-ID fills `CV 1,958 → 0` (internal `375 → 900`) and `MLP 15,579 → 0` (internal `0 → 314`), ball `OBSERVED` `33 (4.4%) → 487 (64.9%)` (`207` static FPs dropped, `med 7.49 m/s`, `max 35.19 m/s`) + `234` sidecar `INTERPOLATED ≤ 1.0 s` bridges (`BALL_UNRESOLVED 717 → 263/750`), zero-shot Metrica `G1+G2` `dM_min med` identical (`3.21 full / 3.12 shape`).
+- Updated `PROJECT_STATUS.md`. No commits, pushes, or raw data mutations performed.

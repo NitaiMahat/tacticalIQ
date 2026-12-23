@@ -8,11 +8,14 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from tactiq.imputation import constant_velocity_extrapolation
 from tactiq.loading import (
     HomographyQualityFlag,
     compute_camera_polygon,
+    filter_imputation_to_internal_gaps,
     load_broadcast_cv_clip,
     project_pixel_points,
+    stitch_tracklets,
     summarize_cv_clip_audit,
 )
 from tactiq.tracking import EstimateSource, FrameFlag, ObservationStatus, ParticipationStatus
@@ -236,3 +239,125 @@ def test_broadcast_cv_provenance_immutability_and_flags(tmp_path: Path) -> None:
     assert summary["homography_flag_counts"]["NO_HOMOGRAPHY"] == 1
     assert summary["homography_flag_counts"]["HIGH_REPROJ_ERROR"] == 1
     assert summary["homography_flag_counts"]["DEGENERATE_DET"] == 1
+
+
+def test_stitch_tracklets_non_overlap_team_gate_and_dead_id_guard(tmp_path: Path) -> None:
+    h_ok = _affine_pixel_to_pitch_h()
+    # 12 frames at 10 Hz (t=0.0..1.1 s):
+    #   trk_a (home): frames 0..3 near (0, 0)
+    #   trk_b (home): frames 6..9 near (1, 0)  -> SHOULD merge with trk_a (non-overlap, close, same team)
+    #   trk_c (away): frames 6..9 near (0.2, 0) -> MUST NOT merge (incompatible team!)
+    #   trk_d (home): frames 2..7 near (0.1, 0) -> MUST NOT merge (overlaps trk_a & trk_b!)
+    frames = []
+    for f in range(12):
+        tracks = []
+        if f <= 3:
+            tracks.append(
+                {
+                    "track_id": "trk_a",
+                    "team_id": "home",
+                    "pitch_xy": [0.2 * f, 0.0],
+                    "confidence": 0.9,
+                    "is_detected": True,
+                }
+            )
+        if 6 <= f <= 9:
+            tracks.append(
+                {
+                    "track_id": "trk_b",
+                    "team_id": "home",
+                    "pitch_xy": [1.0 + 0.2 * (f - 6), 0.0],
+                    "confidence": 0.9,
+                    "is_detected": True,
+                }
+            )
+            tracks.append(
+                {
+                    "track_id": "trk_c",
+                    "team_id": "away",
+                    "pitch_xy": [0.2, 0.0],
+                    "confidence": 0.9,
+                    "is_detected": True,
+                }
+            )
+        if 2 <= f <= 7:
+            tracks.append(
+                {
+                    "track_id": "trk_d",
+                    "team_id": "home",
+                    "pitch_xy": [0.1, 5.0],
+                    "confidence": 0.9,
+                    "is_detected": True,
+                }
+            )
+        frames.append(
+            {
+                "frame_id": f,
+                "timestamp_s": f * 0.1,
+                "period": 1,
+                "homography_px_to_pitch": h_ok,
+                "reproj_error_m": 0.1,
+                "reproj_error_px": 1.0,
+                "homography_inliers": 10,
+                "tracks": tracks,
+            }
+        )
+    cp = tmp_path / "stitch_clip.json"
+    cp.write_text(
+        json.dumps(
+            {
+                "clip_id": "stitch_test",
+                "fps": 10.0,
+                "image_width": 1280,
+                "image_height": 720,
+                "frames": frames,
+            }
+        ),
+        encoding="utf-8",
+    )
+    tr, ex = load_broadcast_cv_clip(cp)
+    assert tr.n_players == 4
+
+    # Appearance gate test: if trk_a & trk_b have incompatible colors, block merge
+    st_block, _, rep_block = stitch_tracklets(
+        tr,
+        ex,
+        max_gap_s=2.0,
+        max_speed_mps=9.5,
+        appearance_vectors={
+            0: np.array([200.0, 128.0, 128.0, 20.0]),  # trk_a
+            1: np.array([200.0, 80.0, 180.0, 120.0]),  # trk_b (very different)
+        },
+        max_appearance_dist=15.0,
+    )
+    assert rep_block.n_merges == 0
+    assert st_block.n_players == 4
+
+    # Compatible merge: only trk_a + trk_b merge (4 -> 3 slots, zero overlap, away & overlapping kept separate)
+    st_tr, st_ex, rep = stitch_tracklets(
+        tr, ex, max_gap_s=2.0, max_speed_mps=9.5, max_merge_cost_m=12.0
+    )
+    assert rep.n_merges == 1
+    assert rep.n_slots_after == 3
+    assert rep.n_overlapping_pairs_after == 0
+    assert not st_tr.player_xy.flags.writeable
+    assert not st_ex.model_player_xy.flags.writeable
+    # Verify exact OBSERVED cell count preserved bit-for-bit
+    assert int((st_tr.player_obs_status == ObservationStatus.OBSERVED).sum()) == int(
+        (tr.player_obs_status == ObservationStatus.OBSERVED).sum()
+    )
+
+    # Dead-ID guard: const_vel creates trailing fills after frame 9; guard reverts trailing to NaN
+    # while keeping the internal gap (frames 4..5) inside the stitched trk_a+trk_b slot!
+    cv_raw = constant_velocity_extrapolation(st_tr, max_gap_s=1.0, max_vel_baseline_gap_s=0.5)
+    guarded = filter_imputation_to_internal_gaps(cv_raw, st_tr)
+    assert guarded.n_reverted_trailing > 0
+    assert guarded.n_kept_internal == 2  # frames 4 & 5 inside stitched slot
+    # Verify zero imputed cells exist outside [first_obs, last_obs] on every slot
+    st_obs = st_tr.player_obs_status == ObservationStatus.OBSERVED
+    for s in range(st_tr.n_players):
+        ix = np.flatnonzero(st_obs[:, s])
+        g_src = guarded.imputation.player_estimate_source[:, s]
+        assert np.all(g_src[: ix[0]] == EstimateSource.NONE)
+        assert np.all(g_src[ix[-1] + 1 :] == EstimateSource.NONE)
+        assert np.all(np.isnan(guarded.imputation.player_xy[ix[-1] + 1 :, s]))
