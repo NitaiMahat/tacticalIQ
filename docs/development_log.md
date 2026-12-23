@@ -325,3 +325,15 @@ Objective: audit local CV dependencies, define a zero-bloat read-only `Broadcast
 - Environment audit (`macOS-26.7.3-arm64`, Python `3.12.16`): `PIL 13.0.0` installed; `cv2`, `ultralytics`, `supervision`, `torch`, `torchvision`, `onnxruntime`, `timm`, and `ffmpeg` are not installed. Zero local video clips (`.mp4`/`.mov`/etc.) or CV weights found under `data/` or `reports/`.
 - Created `src/tactiq/loading/broadcast_cv.py` (exported in `src/tactiq/loading/__init__.py`) with `BroadcastCVExtras` (15 read-only frozen arrays), `HomographyQualityFlag`, `project_pixel_points`, `compute_camera_polygon`, `load_broadcast_cv_clip`, and `summarize_cv_clip_audit`. Enforces strict `OBSERVED` vs `MODEL_ESTIMATED`/`EXTRAPOLATED` separation, masks invalid homographies out of `TrackingData`, keeps `ParticipationStatus.UNKNOWN`, and preserves unclipped OOB projections.
 - Created `scripts/audit_broadcast_cv_clip.py` and `tests/test_broadcast_cv.py`. Updated `PROJECT_STATUS.md`. No commits, pushes, package installs, or raw data mutations performed.
+
+## 2026-12-23 — Phase 16B: first real broadcast clip CV pipeline & end-to-end audit
+
+Objective: run lightweight Apple Silicon MPS detection, tracking, jersey team clustering, and homography propagation on `data/raw/video/sample_clip.mp4` (`1920×1080`, `25.00 fps`, `750` frames, `30.00 s`), export to `data/derived/cv_clips/sample_clip.json`, and audit via `scripts/audit_broadcast_cv_clip.py`.
+
+- Environment verified: `cv2 5.1.0`, `ultralytics 8.4.254` (auto-installed `lap 0.5.14` for built-in ByteTrack), `supervision 0.34.2` (`ByteTrack` removed from `sv` top-level in `0.34.2`), `torch 2.16.0` (`mps=True`), `yolo11n.pt` (`5.4 MB`, gitignored). `git ls-files data/raw/video/` is empty.
+- Created `scripts/run_phase16b_cv_pipeline.py` (`53.4 s` on MPS) → `data/derived/cv_clips/sample_clip.json` (`2,761.0 KiB`) + visually verified `reports/figures/phase16/fig11_phase16b_cv_overlay_check.png`.
+  - Automated frame-0 homography `H_0` (`105×68 m` assumed): center-circle RMSE `0.365 m` (`2,030` inliers).
+  - Frame-to-frame pitch-plane PyrLK homography (`player boxes masked`, `FB < 1.5 px`): `750/750` valid, frame-to-frame median `0.164 px` (`0.0071 m`), `p95 = 0.336 px` (`0.0141 m`). Visual overlay confirms tight alignment through `t=0, 10, 20, 30 s` (note residual is frame-to-frame, not cumulative absolute drift).
+  - Caught & fixed jersey label swap during inspection (`argmax L` swapped white vs. neon lime because neon lime has higher `L=229.9` than white `L=207.8`; switched to `argmin` HSV saturation `S`, yielding `team_white 10.25/fr`, `team_lime 10.76/fr`, `unknown/ref/GK 2.45/fr`).
+- Audited via `scripts/audit_broadcast_cv_clip.py` → `reports/phase16b_cv_audit.json`: `OBSERVED = 17,588` (all `EstimateSource.NONE`), `MODEL_ESTIMATED = 0`, `EXTRAPOLATED = 0`, `ParticipationStatus.UNKNOWN`, `ball_observed_pct = 4.4%` (`33/750`), `n_track_slots = 101`, `TEAM_UNRESOLVED = 748/750`, `BALL_UNRESOLVED = 717/750`.
+- Updated `PROJECT_STATUS.md`. No commits, pushes, or raw data mutations performed.

@@ -1,6 +1,17 @@
 # Project status
 
-Last updated 2026-12-23. **Phase 16A complete** — Broadcast-CV environment audited (`cv2`/`ultralytics`/`torch`/`supervision`/`ffmpeg` absent on `macOS arm64`), zero-bloat [`src/tactiq/loading/broadcast_cv.py`](src/tactiq/loading/broadcast_cv.py) contract (`BroadcastCVExtras` + `HomographyQualityFlag` + `summarize_cv_clip_audit`) implemented & unit-tested ahead of the first real 30–60 s clip.
+Last updated 2026-12-23. **Phase 16B complete** — First real `30.0 s` (`750`-frame `1080p`, `25 fps`) broadcast clip processed end-to-end on Apple Silicon MPS (`yolo11n.pt` + ByteTrack + automated white-line/center-circle `H_0` + PyrLK homography propagation + jersey K-Means) into `TrackingData` + `BroadcastCVExtras`, audited via `reports/phase16b_cv_audit.json`, and visually verified across `frame 0/250/500/749` (`fig11_phase16b_cv_overlay_check.png`).
+
+## Completed (Phase 16B)
+
+- **Clip & CV stack verified:** `data/raw/video/sample_clip.mp4` (`1920×1080`, `25.00 fps`, `750` frames, `30.00 s`, gitignored — `git ls-files data/raw/video/` empty); `cv2 5.1.0`, `ultralytics 8.4.254` (auto-installed `lap 0.5.14` for ByteTrack), `supervision 0.34.2` (note: `ByteTrack` moved out of `supervision 0.34.2`, so built-in Ultralytics ByteTrack was used), `torch 2.16.0` (`mps=True`), `yolo11n.pt` (`5.4 MB`, gitignored).
+- Created [`scripts/run_phase16b_cv_pipeline.py`](scripts/run_phase16b_cv_pipeline.py) (`53.4 s` total on MPS) → `data/derived/cv_clips/sample_clip.json` (`2,761.0 KiB`) + visually inspected 4-frame overlay [`reports/figures/phase16/fig11_phase16b_cv_overlay_check.png`](reports/figures/phase16/fig11_phase16b_cv_overlay_check.png).
+  - Frame-0 automated anchor `H_0` (`105×68 m` assumed): center-circle radial RMSE **`0.365 m`** (`2,030` inliers).
+  - Chained pitch-plane PyrLK homography (`player boxes masked`, `FB < 1.5 px`): `750/750` valid, frame-to-frame median residual **`0.164 px` (`0.0071 m`)**, `p95 = 0.336 px` (`0.0141 m`). *(Visual overlay confirms minimal cumulative drift across left penalty box at `10 s`, right box at `20 s`, and `30 s` — note reported residual is frame-to-frame, not cumulative absolute drift.)*
+  - Jersey K-Means (caught & fixed brightness→saturation label swap: `argmin` HSV `S` separates `team_white` `10.25/fr` vs `team_lime` `10.76/fr` cleanly; refs/GK/staff `2.45/fr` flagged `TEAM_UNRESOLVED`).
+- Audited via `scripts/audit_broadcast_cv_clip.py` → [`reports/phase16b_cv_audit.json`](reports/phase16b_cv_audit.json):
+  - `player_xy (750, 101, 2) float32 readonly=True`; `OBSERVED = 17,588` (all `EstimateSource.NONE`), `MODEL_ESTIMATED = 0`, `EXTRAPOLATED = 0`, `ParticipationStatus.UNKNOWN` throughout, `off_pitch_filtered = 3,079`.
+  - **Honest real-CV gaps surfaced:** `ball_observed_pct = 4.4%` (`33/750`, standard COCO `yolo11n` misses small fast ball), `n_track_slots = 101` (`~4.3×` ID fragmentation in `30 s`), `TEAM_UNRESOLVED = 748/750` frames (refs/GK/staff present), `BALL_UNRESOLVED = 717/750`.
 
 ## Completed (Phase 16A)
 
@@ -279,4 +290,4 @@ Last updated 2026-12-23. **Phase 16A complete** — Broadcast-CV environment aud
 
 - **Deferred to Stage 3b / 4:** Broadcast CV / raw video pipeline, MP4 encoding (`ffmpeg` absent), persistent derived caches, cross-league expansion beyond A-League, shared BHITK/BroadTrack homography drift, and PyTorch sequence architectures (e.g., Set Transformer / GRU) if multi-second `> 1.5 s` gaps justify installing PyTorch.
 - **Open literature items:** Complete `[PENDING EXTERNAL VERIFICATION]` checks listed in [`docs/literature_review.md`](docs/literature_review.md) before camera-ready submission.
-- **Immediate next step:** Install optional lightweight CV stack (`opencv-python-headless`, `ultralytics` or `onnxruntime`, `supervision`) only when ready to process the first 30–60 s broadcast clip, emit the standardized clip JSON, and run `scripts/audit_broadcast_cv_clip.py`.
+- **Immediate next step:** Decide whether to gitignore `data/derived/`, commit Phases 16A + 16B, then address the 2 real-CV bottlenecks before downstream tactical discovery on video: (1) dedicated sports-ball detector / tiled inference (`ball_observed_pct: 4.4%`), and (2) appearance/spatial Re-ID tracklet stitching (`101` slots in `30 s`).
