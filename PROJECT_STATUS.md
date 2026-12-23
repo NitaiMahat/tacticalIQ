@@ -1,6 +1,24 @@
 # Project status
 
-Last updated 2026-12-23. Phase 10.5 complete (`fig7_phase_missingness_and_const_vel.png` + `docs/paper_draft.md` Section `4.9` integration).
+Last updated 2026-12-23. Phase 12 complete — **Stage 1 Release Hygiene & Primary Literature Review Integrated** (`docs/literature_review.md`, `docs/paper_draft.md` Reproducibility Table, `README.md` updated, all 18 report/figure links verified).
+
+## Completed (Phase 12)
+
+- Created [`docs/literature_review.md`](docs/literature_review.md) with 7 verified primary citations (`Bialkowski et al. 2014`, `Somers et al. 2024 arXiv:2404.11335`, `Claasen & de Villiers 2023/2024 arXiv:2311.10361`, `Magera et al. 2024/2025 arXiv:2412.01721`, `Lee et al. 2018 arXiv:1807.03888`, `Ovadia et al. 2019 arXiv:1906.02530`, `Choi et al. 2024 arXiv:2408.10878`) plus explicit `[PENDING EXTERNAL VERIFICATION]` checklist with exact search queries and a defensible novelty statement.
+- Updated [`docs/paper_draft.md`](docs/paper_draft.md) (status `Phases 0–12`, resolved Section 6 novelty gap matrix linking `literature_review.md`, added Section 9 Reproducibility Table for Phases 3–11). Verified all `18` report/figure links (`fig1–fig8`, `phase4–phase11` JSONs, `skillcorner_audit.md`) exist and are non-empty (`Missing/empty count: 0`).
+- Updated [`README.md`](README.md) to reflect completed Phases 0–12 (`6` matches, `3` schemas, `8` figures, `51` tests, `DEC-008` provenance rules, MIT SkillCorner / Metrica licensing caveats).
+
+## Completed (Phase 11)
+
+- Created `scripts/run_phase11_robustness_bundle.py` → `reports/phase11_robustness_bundle.json` (`140.8 s`, fast vectorized `savgol_coeffs` exact central-diff + 11-tap FIR dot product on full continuous `25 Hz` AR(1) noise timeline).
+- Created `scripts/plot_phase11_figure.py` (Okabe-Ito 300 dpi) → `reports/figures/phase11/fig8_correlated_noise_and_init_var.png` (visually verified after legend & endpoint label polish).
+- **Part A — AR(1) temporally correlated jitter (`n=3` seeds `[42–44]`, `σ ∈ {0.5, 1.0} m`, `ρ ∈ {0.0, 0.90, 0.98}`):**
+  - `σ=0.5 m`: `full_raw` `MAE_S` drops `8.97 → 3.02 → 0.91 m/s` (`KM ARI`: `-0.000 → 0.084 → 0.678 ± 0.009`, `GMM ARI → 0.762 ± 0.006`); `full_savgol` `MAE_S` `1.46 → 1.30 → 0.42 m/s` (`KM ARI 0.446 → 0.516 → 0.853 ± 0.005`); `shape_only` invariant (`0.945–0.947`).
+  - `σ=1.0 m`: even smooth `ρ=0.98` leaves `full_raw` degraded (`MAE_S=2.65 m/s`, `KM ARI=0.137 ± 0.002`) vs `full_savgol` (`0.522 ± 0.011`) and `shape_only` (`0.892 ± 0.002`).
+- **Part B — Model-initialization variance (`5` train seeds `[42–46]`, fixed `mask_seed=42`):**
+  - `KM ARI` `edge_22m < rand_30` holds **`5/5`** on both `full_raw` (`0.429` vs `0.479`, `gap=-0.050 ± 0.000`) and `shape_only` (`0.415` vs `0.479`, `gap=-0.064 ± 0.001`).
+  - `shape_only` GMM shows EM init variance (`clean sil 0.146 ± 0.039`, `edge_22m 0.191 ± 0.046` vs `rand_30 0.258 ± 0.003`, `4/5` edge<rand); `full_raw` GMM matches Phase 7 nuance (`0.242` vs `0.224`, `0/5` edge<rand; collapses at `edge_18m`).
+- Consolidated `docs/paper_draft.md` (`Phases 0–11 Stage 1 Benchmark Complete`, Section `4.10`, Consolidated Findings Matrix, Related Work & `[TO REVIEW]` Gap Matrix, tightened Limitations & Threats to Validity).
 
 ## Completed (Phase 10.5)
 

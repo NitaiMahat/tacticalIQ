@@ -250,3 +250,22 @@ Objective: generate a publication-ready two-panel figure (`fig7`) from `reports/
 - Created `scripts/plot_phase10_figure.py` (Okabe-Ito palette matching `fig1–fig6`, 300 dpi) and generated `reports/figures/phase10/fig7_phase_missingness_and_const_vel.png` (`451.0 KiB`): Panel A (all 16 `TIP`/`OTIP` phases sorted by native missingness %, annotated with `b_L`, highlighting `2.6×` spread) and Panel B (`B1` `full_raw` / `B2` `shape_only` `detected_only` vs `const_vel 1.5 s`). Visually inspected via `read_file` — zero overlap.
 - Updated `docs/paper_draft.md` (status `Phases 0–10.5`) with Section `4.9` containing the schema summary, alignment table, 16-phase missingness/bias table, `detected_only` vs `const_vel` vs `EXTRAPOLATED` table, link to `fig7_phase_missingness_and_const_vel.png`, and explicit provider-estimate caveats.
 - Updated `PROJECT_STATUS.md`. No commits or pushes performed; deep learning remains deferred.
+
+## 2026-12-23 — Phase 11: Stage 1 robustness bundle (AR(1) jitter, model-init variance, `fig8`, paper draft consolidation)
+
+Objective: complete Stage 1 benchmark by testing temporally correlated AR(1) position jitter (`ρ ∈ {0.0, 0.90, 0.98}`, `σ ∈ {0.5, 1.0} m`, 3 seeds) and 5-seed model-initialization variance (`G1+G2 → G3`), generating `fig8`, and consolidating `docs/paper_draft.md`.
+
+- Created `scripts/run_phase11_robustness_bundle.py` → `reports/phase11_robustness_bundle.json` (`140.8 s`). Replaced 136k per-seed `savgol_filter` calls with exact vectorized 11-tap `savgol_coeffs` dot product over full continuous `25 Hz` AR(1) noise.
+- Created `scripts/plot_phase11_figure.py` → `reports/figures/phase11/fig8_correlated_noise_and_init_var.png` (300 dpi, Okabe-Ito). Visual inspection caught legend overlapping `shape_only` lines in `A1` and crowded endpoint labels in `A2` — raised `A1` `ylim`, staggered `A2` endpoint labels, regenerated, and re-verified.
+- Key findings:
+  - AR(1) `ρ=0.98` cuts `σ=0.5 m` `full_raw` `MAE_S` nearly `10×` (`8.97 → 0.91 m/s`, `KM ARI -0.000 → 0.678`); `full_savgol` reaches `0.853` (`MAE_S=0.42 m/s`); `shape_only` is invariant (`0.945–0.947`). At `σ=1.0 m, ρ=0.98`, `full_raw` still collapses (`KM ARI=0.137`).
+  - Model-init variance (`5` seeds): `KM ARI` `edge_22m < rand_30` holds `5/5` on both `full_raw` (`-0.050 ± 0.000`) and `shape_only` (`-0.064 ± 0.001`). `shape_only` GMM shows EM init variance (`clean sil SD=0.039`, `4/5` edge<rand); `full_raw` GMM confirms `edge_22m` nuance (`0/5` edge<rand).
+- Consolidated `docs/paper_draft.md` (`Phases 0–11 Stage 1 Benchmark Complete`, Section `4.10`, Consolidated Findings Matrix, Related Work & `[TO REVIEW]` Gap Matrix, updated Limitations & Stage 2 Next Steps) and `PROJECT_STATUS.md`. No commits or pushes performed.
+
+## 2026-12-23 — Phase 12: primary literature review, paper hygiene & Stage 1 release readiness
+
+Objective: resolve the three `[TO REVIEW]` slots in `docs/paper_draft.md` with verified primary citations only, write `docs/literature_review.md`, verify all `fig1–fig8` / JSON links, add a Reproducibility Table, update `README.md`, and run full release checks without committing or pushing.
+
+- Created `docs/literature_review.md` with 7 web-verified primary papers: Bialkowski et al. (2014, IEEE ICDM), Somers et al. (2024, CVPRW, `arXiv:2404.11335`), Claasen & de Villiers (2023/2024, `arXiv:2311.10361`, BHITK), Magera et al. (2024/2025, WACV 2025, `arXiv:2412.01721`, BroadTrack), Lee et al. (2018, NeurIPS, `arXiv:1807.03888`), Ovadia et al. (2019, NeurIPS, `arXiv:1906.02530`), and Choi et al. (2024, `arXiv:2408.10878`, MIDAS). Kept unverified topics (`conformal shift`, `TVCalib/PnLCalib/ProCC`, pitch-control bias, snippet-only `arXiv:2607.11548`) explicitly as `[PENDING EXTERNAL VERIFICATION]` with exact search queries.
+- Updated `docs/paper_draft.md` (status `Phases 0–12`, resolved Section 6 + tightened novelty claim, added Section 9 Reproducibility Table with exact commands, seeds, runtimes, JSONs, and figures). Link check verified `18/18` referenced report/figure files exist and are non-empty.
+- Updated `README.md` and `PROJECT_STATUS.md`. No commits or pushes performed; deep learning and broadcast CV remain deferred to Stage 2.
