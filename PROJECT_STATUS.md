@@ -1,6 +1,20 @@
 # Project status
 
-Last updated 2026-12-23. **Phase 16B complete** — First real `30.0 s` (`750`-frame `1080p`, `25 fps`) broadcast clip processed end-to-end on Apple Silicon MPS (`yolo11n.pt` + ByteTrack + automated white-line/center-circle `H_0` + PyrLK homography propagation + jersey K-Means) into `TrackingData` + `BroadcastCVExtras`, audited via `reports/phase16b_cv_audit.json`, and visually verified across `frame 0/250/500/749` (`fig11_phase16b_cv_overlay_check.png`).
+Last updated 2026-12-23. **Phase 16C complete** — End-to-end broadcast CV clip (`sample_clip.json`, `30.0 s`) executed cleanly through spatial metrics, zero-shot Metrica `G1+G2` `k=4` projection (`dM_min med = 3.21 / 3.12`), imputation provenance audit, and `BroadcastCVExtras` uncertainty propagation (`reports/phase16c_cv_downstream.json`, `fig12_phase16c_cv_end_to_end.png`).
+
+## Completed (Phase 16C)
+
+- Created [`scripts/run_phase16c_cv_downstream.py`](scripts/run_phase16c_cv_downstream.py) → [`reports/phase16c_cv_downstream.json`](reports/phase16c_cv_downstream.json) (`57.3 s`) and [`scripts/plot_phase16c_figure.py`](scripts/plot_phase16c_figure.py) → [`reports/figures/phase16/fig12_phase16c_cv_end_to_end.png`](reports/figures/phase16/fig12_phase16c_cv_end_to_end.png) (`300 dpi`, Okabe-Ito, visually verified).
+- **Spatial metrics (`750/750` valid at `25 Hz`, `30/30` per team at `1 Hz`; clip-level visual direction `team_white=+x`, `team_lime=-x`):**
+  - `team_white`: `W_trim = 45.5 m`, `L_trim = 33.6 m`, `spread = 18.1 m`, `convex_hull = 1,255 m²` (`count 7/10/13`).
+  - `team_lime`: `W_trim = 33.4 m`, `L_trim = 27.2 m`, `spread = 13.6 m`, `convex_hull = 770 m²` (`count 8/11/13`).
+- **Zero-shot Metrica `G1+G2` `k=4` transfer (all 4 clusters occupied!):**
+  - `full_raw`: `58/60` valid, `KM = {0:14, 1:10, 2:15, 3:19}`, **`dM_min med = 3.21`** (`p95 = 4.60`), `H = 0.418`.
+  - `shape_only`: `60/60` valid, `KM = {0:7, 1:18, 2:22, 3:13}`, **`dM_min med = 3.12`** (`p95 = 3.92`), `H = 0.283`.
+- **Imputation & ByteTrack fragmentation audit:**
+  - *Raw un-stitched `101` slots:* `0` internal gaps `> 1.5 s`, `131` short internal gaps, `62` trailing dead ends → unguarded `const_vel` puts `1,958 / 2,333` (`83.9%`) fills on trailing dead IDs and `MLP` puts `15,579 / 15,579` (`100%`) on trailing dead IDs. Proves Re-ID stitching must precede unguarded forward extrapolation on raw ByteTrack outputs.
+  - *Controlled `4.0 s` real-CV mask on `trk_16` (`12–16 s`, zero CV training data):* `const_vel (≤1.5 s, 37 fr)` RMSE = **`1.32 m`**; `MLP (>1.5 s, 63 fr)` RMSE = **`4.58 m`** vs. zero-anchor **`5.80 m`** (`σ_cal = 1.74 m`, noting `2.6×` under-coverage on this single out-of-distribution sprint).
+- **Homography & flag summary:** `H₀ circle RMSE = 0.365 m`; frames `1–749` PyrLK median **`0.71 cm`** (`p95 = 1.39 cm`, inliers `min/med/max` recorded in JSON); `TEAM_UNRESOLVED = 748/750`, `BALL_UNRESOLVED = 717/750`.
 
 ## Completed (Phase 16B)
 
@@ -290,4 +304,4 @@ Last updated 2026-12-23. **Phase 16B complete** — First real `30.0 s` (`750`-f
 
 - **Deferred to Stage 3b / 4:** Broadcast CV / raw video pipeline, MP4 encoding (`ffmpeg` absent), persistent derived caches, cross-league expansion beyond A-League, shared BHITK/BroadTrack homography drift, and PyTorch sequence architectures (e.g., Set Transformer / GRU) if multi-second `> 1.5 s` gaps justify installing PyTorch.
 - **Open literature items:** Complete `[PENDING EXTERNAL VERIFICATION]` checks listed in [`docs/literature_review.md`](docs/literature_review.md) before camera-ready submission.
-- **Immediate next step:** Decide whether to gitignore `data/derived/`, commit Phases 16A + 16B, then address the 2 real-CV bottlenecks before downstream tactical discovery on video: (1) dedicated sports-ball detector / tiled inference (`ball_observed_pct: 4.4%`), and (2) appearance/spatial Re-ID tracklet stitching (`101` slots in `30 s`).
+- **Immediate next step:** Commit Phases 16B + 16C (decide whether to gitignore `data/derived/`), then address the two real-CV blockers before scaling to full broadcast matches: (1) appearance/spatial **Re-ID tracklet stitching** (collapsing `101` slots → `~22–25` identities so imputation never extrapolates dead IDs), and (2) **specialized sports-ball detection** (`ball_observed_pct: 4.4%`).

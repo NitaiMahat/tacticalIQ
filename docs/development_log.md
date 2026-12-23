@@ -337,3 +337,13 @@ Objective: run lightweight Apple Silicon MPS detection, tracking, jersey team cl
   - Caught & fixed jersey label swap during inspection (`argmax L` swapped white vs. neon lime because neon lime has higher `L=229.9` than white `L=207.8`; switched to `argmin` HSV saturation `S`, yielding `team_white 10.25/fr`, `team_lime 10.76/fr`, `unknown/ref/GK 2.45/fr`).
 - Audited via `scripts/audit_broadcast_cv_clip.py` → `reports/phase16b_cv_audit.json`: `OBSERVED = 17,588` (all `EstimateSource.NONE`), `MODEL_ESTIMATED = 0`, `EXTRAPOLATED = 0`, `ParticipationStatus.UNKNOWN`, `ball_observed_pct = 4.4%` (`33/750`), `n_track_slots = 101`, `TEAM_UNRESOLVED = 748/750`, `BALL_UNRESOLVED = 717/750`.
 - Updated `PROJECT_STATUS.md`. No commits, pushes, or raw data mutations performed.
+
+## 2026-12-23 — Phase 16C: end-to-end broadcast CV analytics & uncertainty propagation
+
+Objective: feed `data/derived/cv_clips/sample_clip.json` (`30.0 s`, `750` frames) through TactIQ's spatial metrics, kinematics, zero-shot Metrica `G1+G2` `k=4` baseline, imputation provenance audit, and `BroadcastCVExtras` uncertainty propagation.
+
+- Created `scripts/run_phase16c_cv_downstream.py` → `reports/phase16c_cv_downstream.json` (`57.3 s`) and `scripts/plot_phase16c_figure.py` → `reports/figures/phase16/fig12_phase16c_cv_end_to_end.png` (`300 dpi`, Okabe-Ito). Visually inspected Panel C and moved the PyrLK summary box to `(0.37, 0.84)` + `ax2 ylim=6.7` to clear the `t=10 s` `team_white` `dM_min` spike.
+- Spatial metrics (`750/750` valid at `25 Hz`): `team_white` (`W_trim=45.5 m`, `L_trim=33.6 m`, `spread=18.1 m`, `hull=1,255 m²`), `team_lime` (`W_trim=33.4 m`, `L_trim=27.2 m`, `spread=13.6 m`, `hull=770 m²`). Attacking directions (`team_white=+x`, `team_lime=-x`) applied only on an in-memory view marked `inferred_gk`.
+- Zero-shot Metrica `G1+G2` `k=4`: `full_raw` `58/60` valid (`KM={0:14, 1:10, 2:15, 3:19}`, `dM_min med=3.21`, `p95=4.60`, `H=0.418`); `shape_only` `60/60` valid (`KM={0:7, 1:18, 2:22, 3:13}`, `dM_min med=3.12`, `p95=3.92`, `H=0.283`).
+- Imputation & fragmentation audit: raw un-stitched `101` slots have `0` internal `>1.5 s` gaps and `62` trailing dead ends (unguarded `const_vel` puts `1,958/2,333` fills on dead IDs; `MLP` puts `15,579/15,579`). Controlled `4.0 s` mask on `trk_16` (`12–16 s`, zero CV training data): `const_vel` `RMSE=1.32 m` (`37 fr`), `MLP` `RMSE=4.58 m` vs zero-anchor `5.80 m` (`63 fr`, `σ_cal=1.74 m`).
+- Updated `PROJECT_STATUS.md`. No commits, pushes, or raw data mutations performed.
