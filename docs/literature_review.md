@@ -12,7 +12,7 @@
 ### Somers et al. (2024) — Broadcast Game State Reconstruction
 - **Citation:** V. Somers, V. Joos, A. Cioppa, S. Giancola, et al., *"SoccerNet Game State Reconstruction: End-to-End Athlete Tracking and Identification on a Minimap,"* IEEE/CVF CVPR Workshops (**CVPRW**), 2024. [`arXiv:2404.11335`](https://arxiv.org/abs/2404.11335).
 - **Core method:** Formalizes end-to-end **Game State Reconstruction (GSR)** from single-camera broadcast video (200 × 30 s clips, 9.37M line points, 2.36M athlete positions) and introduces **GS-HOTA** plus the `TrackLab` / `sn-gamestate` baseline.
-- **Relation & gap to TactIQ:** Optimizes *upstream perception accuracy* (detection, calibration, Re-ID on minimap). TactIQ isolates the *downstream tactical-intelligence failure modes* under real broadcast FOV masks (`SkillCorner`) — measuring how native missingness concentrates non-randomly (`2.6×` spread from `TIP transition 44.7%` to `OTIP low_block 17.0%`) and how downstream uncertainty monitors behave.
+- **Relation & gap to TactIQ:** Optimizes *upstream perception accuracy* (detection, calibration, Re-ID on minimap). TactIQ isolates the *downstream tactical-intelligence failure modes* under real broadcast FOV masks (`SkillCorner`) — measuring how native missingness concentrates non-randomly (`3.34×` max/min from `OTIP high_block 45.4 ± 2.9%` to `OTIP defending_set_play 13.6 ± 2.7%`; `TIP transition / OTIP low_block = 2.60 ± 0.32×` across all `20` matches) and how downstream uncertainty monitors behave.
 
 ---
 
@@ -66,17 +66,17 @@ These specific sub-topics were **not** fully verified from primary metadata in t
 
 ---
 
-## 6. TactIQ's Defensible Novelty Position (Post-Stage 1)
+## 6. TactIQ's Defensible Novelty Position (Post-Stage 2)
 
 **What TactIQ does NOT claim:**
 - It does **not** claim novel perception algorithms (covered by Somers et al. 2024, BHITK, BroadTrack), a new OOD scoring formula (Mahalanobis distance follows Lee et al. 2018), or superior trajectory imputation accuracy over neural Set Transformers (MIDAS).
 
-**What TactIQ Stage 1 concretely contributes (defensible, empirically verified):**
-1. **End-to-end provenance-preserving evaluation contract (`DEC-008`)** unifying legacy CSV (`Metrica G1–G2`), FIFA EPTS (`Metrica G3`), and broadcast `10 Hz` JSONL (`SkillCorner`) while separating `ObservationStatus`, `ParticipationStatus`, and `EstimateSource`.
-2. **Quantification of real broadcast-geometry bias on unsupervised tactics & role matching:** Demonstrating that real perspective trapezoids (`102,919` SkillCorner polygons) produce a hidden `+3.26 ± 0.10 m` `dy_world` centroid drift (masked by Period 2's 180° orientation flip), `20.80 m` `p95` centroid distortion, and a **`2.6×` tactical-phase missingness imbalance** (`TIP transition 44.7%` vs. `OTIP low_block 17.0%`) that systematically under-observes stretched transitions.
-3. **Empirical proof of imputation-induced uncertainty blindness:** Showing that naive template imputation suppresses `dM_min` (`5.30 → 2.44`) and collapses naive missingness monitors (`AUROC = 0.500`), whereas provenance-separated bounded `const_vel` (`1.5 s`) improves native SkillCorner tactical recovery (`+0.086 / +0.104 KM ARI`) while preserving uncertainty separation.
+**What TactIQ concretely contributes (defensible, empirically verified):**
+1. **End-to-end provenance-preserving evaluation contract (`DEC-008`)** unifying legacy CSV (`Metrica G1–G2`), FIFA EPTS (`Metrica G3`), and all `20/20` broadcast `10 Hz` JSONL matches (`SkillCorner`) while separating `ObservationStatus`, `ParticipationStatus`, and `EstimateSource`.
+2. **Quantification of real broadcast-geometry bias on unsupervised tactics & role matching:** Demonstrating that real perspective trapezoids (`102,919` SkillCorner polygons) produce a hidden `+3.26 ± 0.10 m` `dy_world` centroid drift (masked by Period 2's 180° orientation flip) and `20.80 m` `p95` centroid distortion, while across all `20/20` A-League matches `19/20` exhibit near-side > far-side extrapolation (`+3.25 ± 0.85 pp`) and native missingness spans **`3.34×`** (`OTIP high_block 45.4 ± 2.9%` vs. `OTIP defending_set_play 13.6 ± 2.7%`; `TIP transition / OTIP low_block = 2.60 ± 0.32×`).
+3. **Empirical proof of imputation-induced uncertainty blindness:** Showing that naive template imputation suppresses `dM_min` (`5.30 → 2.44`) and collapses naive missingness monitors (`AUROC = 0.500`), whereas provenance-separated bounded `const_vel` (`1.5 s`) improves **`20/20`** native SkillCorner matches (`+0.086 ± 0.005` `full_raw` / `+0.100 ± 0.006` `shape_only` `KM ARI`, `-0.83 ± 0.05 m` `‖Δc‖₂`) while preserving uncertainty separation (`AUC_post = 0.771 / 0.734`, `AUC_dM = 0.693 / 0.665`).
 
-**What remains open before submission:**
-- Multi-competition scaling (currently `6` matches across `2` providers — expand across all `20` SkillCorner matches and/or another league).
+**What remains open before camera-ready submission (Stage 3):**
+- Cross-league expansion beyond the `23`-match corpus (`3` Metrica + `20` Australian A-League SkillCorner matches).
 - Shared (non-independent) camera-homography drift parameterized directly from BHITK/BroadTrack outputs.
-- Benchmarking conformal / density-ratio shift detectors and a permutation-equivariant neural imputer (e.g., MIDAS-style) **under the same `EstimateSource` provenance protocol**.
+- Benchmarking conformal / density-ratio shift detectors and a permutation-equivariant neural imputer (e.g., MIDAS-style) **only on multi-second (`> 1.5 s`) headroom left by `const_vel`**, under the same `EstimateSource` provenance protocol.

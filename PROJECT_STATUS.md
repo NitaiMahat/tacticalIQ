@@ -1,6 +1,27 @@
 # Project status
 
-Last updated 2026-12-23. Phase 12 complete — **Stage 1 Release Hygiene & Primary Literature Review Integrated** (`docs/literature_review.md`, `docs/paper_draft.md` Reproducibility Table, `README.md` updated, all 18 report/figure links verified).
+Last updated 2026-12-23. **Phases 0–14 complete — Ready for Stage 2 Commit** (`23` matches: `3` Metrica + `20/20` SkillCorner, `9` 300-dpi figures `fig1–fig9`, polished manuscript in [`docs/paper_draft.md`](docs/paper_draft.md)).
+
+## Completed (Phase 14)
+
+- Polished [`docs/paper_draft.md`](docs/paper_draft.md) into a cohesive submission-ready manuscript (`Phases 0–14 — Stage 2 Release Ready`):
+  - Replaced Metrica-only abstract with a crisp ~200-word Abstract spanning all `23` matches / `3` schemas, `3.34×` phase-missingness spread (`OTIP high_block` `45.4 ± 2.9%` vs. `defending_set_play` `13.6 ± 2.7%`; `TIP transition / OTIP low_block = 2.60 ± 0.32×`), `+3.26 ± 0.10 m` `dy_world` replay drift (`19/20` native SkillCorner near > far `+3.25 ± 0.85 pp`), `const_vel (1.5 s)` `20/20` recovery (`+0.086 ± 0.005` `full_raw` `KM ARI`, `-0.83 ± 0.05 m` `‖Δc‖₂`), and `role_template` provenance failure (`AUC_post = 0.500`).
+  - Tightened Section 1 (Introduction) with silent-missingness problem framing and `4` concrete bulleted contributions.
+  - Streamlined Section 4 (Results) flow: controlled Metrica ablations (`4.1`, `fig1–fig3`) → Hungarian role matching (`4.2`, `fig4`) → 5-seed CIs (`4.3`) → real SkillCorner camera-polygon replay (`4.4`, `fig5`) → imputation vs. provenance (`4.5`, `fig6`) → native tactical phases & 20-match CIs (`4.6`, `fig7`, `fig9`) → AR(1) noise & init variance (`4.7`, `fig8`). All verified tables and numbers kept verbatim.
+  - Cleaned stale references in Sections 6, 7 (`[PENDING EXTERNAL VERIFICATION]`), replaced Section 8 with concise **Conclusion & Future Work** (Stage 3 masked temporal modeling only on `> 1.5 s` headroom beyond `const_vel`, shared homography drift, cross-league expansion, broadcast CV), and updated Section 9 header to `Phases 3–13`.
+- Synchronized [`docs/literature_review.md`](docs/literature_review.md) Section 1 & Section 6 (`Post-Stage 2`, `23` matches, `3.34×` / `2.60 ± 0.32×`, `19/20` near > far, `20/20` `const_vel`; all `7` verified citations intact, open items labeled `[PENDING EXTERNAL VERIFICATION]`), [`README.md`](README.md), and [`docs/development_log.md`](docs/development_log.md).
+
+## Completed (Phase 13)
+
+- Downloaded and LFS SHA-256 verified remaining `17/17` SkillCorner matches (`20/20` total in gitignored `data/raw/skillcorner/`, `0` tracked in Git). Pitch dimensions span `105×68 m` (`10`), `106×68 m` (`6`), and **`104×68 m` (`4`)**.
+- Created `scripts/run_phase13_skillcorner_20m.py` → `reports/phase13_skillcorner_20m.json` (`107.0 s`, **`118,794`** finite `1 Hz` camera-present team-frames, `0` skipped).
+- Created `scripts/plot_phase13_figure.py` (Okabe-Ito 300 dpi) → `reports/figures/phase13/fig9_skillcorner_20m_cis.png` (visually inspected with white-bbox mean labels).
+- **Match-level 95% Student-*t* CI highlights (`df = 19`, `n = 20`):**
+  - Camera-cut trap: `15.07 ± 0.98%` (`99.70%` extrapolated); trapezoid `top = 61.85 m`, `bot = 18.99 m`; near-side (`y<0`) minus far-side (`y≥0`): **`+3.25 ± 0.85 pp`** (**`19/20`** near>far; outlier `2013725`: `-1.2 pp`).
+  - Phase spread confirmed: `OTIP high_block` **`45.4 ± 2.9%`** vs `OTIP low_block` **`16.4 ± 2.4%`** vs `OTIP defending_set_play` **`13.6 ± 2.7%`** (`3.34×` max/min; per-match `TIP transition / low_block` = **`2.60 ± 0.32×`**).
+  - Zero-shot `TIP vs OTIP` purity: **`0.730 ± 0.011`** (`full_raw`) / **`0.726 ± 0.010`** (`shape_only`).
+  - Bounded `const_vel (1.5 s)` (`18.34 ± 0.64%` fill): **`20/20` matches improved** for both `KM ARI` (`full_raw +0.086 ± 0.005`, `shape_only +0.100 ± 0.006`) and `GMM ARI` (`+0.059`, `+0.051`); `||Δc||₂` `-0.83 ± 0.05 m`; `AUC_post = 0.771 / 0.734`, `AUC_dM = 0.693 / 0.665`.
+- Updated `docs/paper_draft.md` (Section `4.11`, Findings Matrix, Limitations, Section 9 Reproducibility Table), `README.md`, and `docs/development_log.md`.
 
 ## Completed (Phase 12)
 
@@ -222,5 +243,6 @@ Last updated 2026-12-23. Phase 12 complete — **Stage 1 Release Hygiene & Prima
 
 ## Remaining Gaps & Next Tasks
 
-- **Deferred:** MP4 encoding (`ffmpeg` absent), persistent derived caches, deep learning/CV, and multi-seed bootstrap CIs.
-- **Next step:** Expand primary-literature review, add multi-seed CIs + combined detectors (`H` + `dM_min` + `missing_count`), and evaluate on real broadcast-derived tracking (e.g., SkillCorner Open Data) before moving to sequence/deep models.
+- **Deferred to Stage 3:** MP4 encoding (`ffmpeg` absent), persistent derived caches, cross-league expansion beyond A-League, shared BHITK/BroadTrack homography drift, conformal/density-ratio shift detectors, masked temporal neural imputation **only** on `> 1.5 s` headroom left by `const_vel`, and broadcast CV pipeline.
+- **Open literature items:** Complete `[PENDING EXTERNAL VERIFICATION]` checks listed in [`docs/literature_review.md`](docs/literature_review.md) before camera-ready submission.
+- **Immediate next step:** User commits Phases 13 + 14 together (`Stage 2` release); raw data remains strictly gitignored.

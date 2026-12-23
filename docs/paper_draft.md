@@ -1,26 +1,32 @@
-# Uncertainty-Aware Tactical Pattern Discovery Under Partial Observability: A Classical Baseline Study on Football Tracking Data
+# Uncertainty-Aware Tactical Pattern Discovery Under Partial Observability: A Provenance-Preserving Benchmark on Football Tracking Data
 
-> **Status:** **Phases 0–12 (Stage 1 Benchmark + Primary Literature Review Complete)** across `6` matches and `3` schemas (Metrica Games 1–2 legacy CSV, Metrica Game 3 FIFA EPTS, and `3` MIT-licensed SkillCorner Open Data `10 Hz` broadcast matches). See [`docs/literature_review.md`](literature_review.md) for verified primary citations and remaining verification items. All numbers below come directly from verified repository outputs.
+> **Status:** **Phases 0–14 (Stage 2 Release Ready)** — `23` matches across `3` schemas (`3` Metrica Sports `25 Hz` CSV/EPTS matches + all `20/20` MIT-licensed SkillCorner Open Data `10 Hz` A-League broadcast matches), `9` verified 300-dpi figures (`fig1–fig9`), and `7` web-verified primary citations ([`docs/literature_review.md`](literature_review.md)). All metrics below come directly from verified repository outputs.
 
 ## Abstract
 
-Automated tactical pattern discovery from broadcast-derived football tracking data must contend with incomplete player visibility, camera-edge truncation, and localization noise. Before introducing complex sequence or deep-learning models, we establish a reproducible, leakage-free classical benchmark on three anonymized Metrica Sports matches (`21,090` 1 Hz estimated active-play team-state observations across legacy CSV Games 1–2 and FIFA EPTS Game 3). Using a provider-independent dense representation (`DEC-008`), we evaluate Leave-One-Match-Out (LOMO) stability for K-Means and Gaussian Mixture Models (`k = 4`) and stress-test the hardest unseen cross-schema split (`G1+G2 → G3`) under random player dropout, touchline/edge dropout, and additive Gaussian position noise. Three empirical findings emerge: (1) **structured edge dropout is disproportionately harmful** compared with random dropout (`edge_22m` at `22.0%` drop lowers `KM ARI` to `0.429` with `-10.88 m` width bias, worse than `rand_30` at `30.1%` drop: `0.479`, `-4.01 m`); (2) **feature choice creates a sharp noise-vs-dropout tradeoff** (`shape_only` retains `KM ARI = 0.779` at `σ = 2.0 m` noise, whereas unsmoothed `full_raw` collapses to `0.000` due to central-difference velocity-noise amplification, `MAE_S = 41.81 m/s`); and (3) **no single frame-level uncertainty signal dominates across all regimes** — under `edge_18m`, GMM predictive entropy `H` fails (`AUROC = 0.364–0.502`, inverted on `shape_only`) while minimum Mahalanobis distance (`dM_min`, `AUROC = 0.762–0.770`) and simple `missing_count` (`AUROC = 0.801–0.812`) excel; conversely, under small on-manifold noise (`shape_only` `noise_0.5m`), `H` achieves `AUROC = 0.902` while `dM_min` stays near chance (`0.504`). Under catastrophic uniform velocity collapse (`full_raw` noise, `86.5–86.6%` error rate), `dM_min` flags dataset-level shift (`+5.53` to `+37.42`) even though within-batch frame ranking drops near chance (`0.422–0.475`).
+Tactical pattern discovery from broadcast football tracking must contend with incomplete player visibility, perspective truncation, and localization noise. We present a provenance-preserving (`DEC-008`) classical benchmark across `23` matches and `3` schemas: `3` Metrica Sports `25 Hz` matches (legacy CSV and FIFA EPTS; `21,090` `1 Hz` active team-frames) and `20/20` SkillCorner Open Data `10 Hz` A-League matches (`118,794` camera-present team-frames). Evaluating Leave-One-Match-Out clustering (`k = 4`), cross-schema masking, Hungarian role matching, imputation baselines, and native `phases_of_play` labels yields four findings. First, native broadcast missingness is **tactically non-random**, spanning **`3.34×`** from `OTIP high_block` (`45.4 ± 2.9%`) to `OTIP defending_set_play` (`13.6 ± 2.7%`; `TIP transition / OTIP low_block = 2.60 ± 0.32×`), with near-side > far-side dropout in `19/20` matches (`+3.25 ± 0.85 pp`). Second, replaying `102,919` real polygons onto Metrica Game 3 produces hidden **`+3.26 ± 0.10 m`** `dy_world` centroid drift (masked by Period 2 flipping) and `20.80 m` `p95` error. Third, entropy fails under edge dropout (`AUROC = 0.364–0.502`), whereas Mahalanobis distance (`0.762–0.770`) and `missing_count` (`0.801–0.812`) excel; on-manifold noise reverses this ranking. Fourth, bounded `const_vel (1.5 s)` improves **`20/20`** matches (`+0.086 ± 0.005` `full_raw` `KM ARI`, `-0.83 ± 0.05 m` `‖Δc‖₂`) while keeping monitors active (`AUC_post = 0.771`, `AUC_dM = 0.693`), whereas naive `role_template` filling blinds `AUC_post` (`0.500`).
 
-## 1. Central Research Question & Candidate Contributions
+## 1. Introduction
 
-**Central question:** *Can recurring team-level tactical patterns be automatically discovered from spatiotemporal football tracking data, and how reliably can these patterns—and errors in their assignment—be detected when observations are incomplete or noisy?*
+Modern football analytics increasingly relies on broadcast-derived tracking data rather than expensive fixed-stadium optical systems. Unlike full-pitch optical feeds, single-camera broadcasts only observe the subset of players inside a dynamic, Pan-Tilt-Zoom perspective frustum. Players exit the frame during transitions, high presses, and wide attacks; camera cuts produce multi-second blind spots; and localization pipelines inject temporally correlated drift or silently overwrite missing observations with extrapolated coordinates.
 
-**Candidate contributions (novelty unverified pending full literature review):**
+When partial observability is treated silently as complete data, downstream tactical models break in two distinct ways. First, **geometric and semantic bias**: dropping edge or near-side players shrinks team width and length, shifts team centroids away from the camera, flips Hungarian role assignments among players who were never missing, and under-observes stretched tactical phases far more heavily than compact low blocks. Second, **uncertainty blindness**: off-manifold feature shifts push standard probabilistic clusterers into overconfident wrong regions, while naive imputation hides missingness counts and artificially suppresses out-of-distribution (OOD) scores.
 
-1. **Provider-independent, audit-verified tracking schema (`DEC-008`)** separating observation availability (`OBSERVED`, `MISSING`, `PARTIAL_PAIR`), authoritative participation (`UNKNOWN` vs confirmed), and reserved estimation provenance (`EstimateSource`).
-2. **Controlled cross-schema partial-observability benchmark (`G1+G2` CSV → `G3` EPTS)** comparing uniform random dropout, structured touchline/edge dropout, and i.i.d. position noise across raw, shape-only, and Savitzky-Golay-smoothed feature sets.
-3. **Regime-dependent comparison of three lightweight error/shift detectors** — GMM predictive entropy (`H`), minimum component Mahalanobis distance (`dM_min`), and simple `missing_count` — separating *dataset-level shift detection* from *frame-level error ranking*.
+**Central research question:** *Can recurring team-level tactical patterns be automatically discovered from spatiotemporal football tracking data, and how reliably can these patterns—and errors in their assignment—be detected when observations are incomplete, noisy, or partially imputed?*
 
-*Related work status:* Initial verified seeds include Bialkowski et al. (2014) on role-specific spatial occupancy formations and Somers et al. (2024) on broadcast game-state reconstruction (`arXiv:2404.11335`). Comprehensive literature review covering partial-observability clustering, calibration under shift, and multi-agent sports analytics remains open.
+**Key contributions:**
+
+1. **Provenance-preserving multi-schema core (`DEC-008`):** A read-only dense NumPy representation unifying legacy CSV (`Metrica G1–G2`), FIFA EPTS (`Metrica G3`), and `10 Hz` broadcast JSONL (`SkillCorner`) while strictly separating `ObservationStatus`, `ParticipationStatus`, and `EstimateSource` (`NONE`, `INTERPOLATED`, `EXTRAPOLATED`, `MODEL_ESTIMATED`).
+2. **Controlled cross-schema & real-frustum distortion benchmark:** Quantifying how random dropout, symmetric touchline dropout, and **`102,919`** replayed real SkillCorner camera polygons distort K-Means/GMM states, centroid drift (`+3.26 ± 0.10 m` hidden `dy_world`), and Hungarian role stability (`37.9%–40.9%` flips), validated across masking seeds and model-initialization seeds.
+3. **20-match native tactical-phase missingness & recovery audit:** Establishing match-level 95% Student-*t* confidence intervals across all `20/20` MIT-licensed SkillCorner A-League matches (`118,794` `1 Hz` team-frames), documenting the **`3.34×`** phase-missingness spread (`OTIP high_block` `45.4 ± 2.9%` vs. `defending_set_play` `13.6 ± 2.7%`) and **`19/20`** near-side extrapolation asymmetry (`+3.25 ± 0.85 pp`).
+4. **Regime-dependent OOD & imputation-blindness evaluation:** Mapping when predictive entropy (`H`), minimum Mahalanobis distance (`dM_min`), and `missing_count` succeed or invert—and proving that bounded `const_vel (1.5 s)` universally improves **`20/20`** matches without blinding monitors, whereas naive `role_template` imputation collapses `AUC_post` to `0.500`.
 
 ## 2. Data & Schema Audit
 
-Three official anonymized matches from [metrica-sports/sample-data](https://github.com/metrica-sports/sample-data) (commit `e706dd506b360d69d9d123d5b8026e7c0236bcd8`), all sampled at `25 Hz` with documented `105 × 68 m` normalized top-left coordinates:
+Our `23`-match corpus spans `2` independent providers and `3` distinct tracking schemas, all SHA-256 verified against per-match `manifest.json` files and kept strictly gitignored:
+
+**Metrica Sports Sample Data (3 matches, `25 Hz`, `105 × 68 m` normalized top-left):**
+From [metrica-sports/sample-data](https://github.com/metrica-sports/sample-data) (commit `e706dd506b360d69d9d123d5b8026e7c0236bcd8`):
 
 | Match | Format | Frames | Slots | Ball Missing | 1-fr Overlaps (`>11`) | `y = ±0.05` Hits | Co-located (`≤11`) | `ACTIVE_ESTIMATED` | 1 Hz Feature Rows |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -28,31 +34,39 @@ Three official anonymized matches from [metrica-sports/sample-data](https://gith
 | Game 2 | Legacy CSV | `141,156` | `26` | `41.01%` (`57,884`) | `4` (`3 H / 1 A`) | `1,023` | `2,417 H / 448 A` | `58.39%` | `6,587` |
 | Game 3 | FIFA EPTS + JSON | `143,761` | `35` | `32.22%` (`46,325`) | `0` | `0` (`y_min=-0.07787`) | `397 H / 1,360 A` | `67.77%` | `7,785` |
 
-Notable verified quirks preserved non-destructively:
+Notable verified Metrica quirks preserved non-destructively:
 
 - Game 1 contains 1 zero `End Frame` sentinel (`KICK OFF`, row 0); Game 2 has raw label `'Player 26'` (internal space) and Period 2 first kickoff `KICK OFF-RETAKEN` (`f=67992`).
 - Game 1 (`f=71279–71282`, `478.05 m/s`) and Game 2 (`f=67960–67964`, `181.94 m/s`) exhibit pre-kickoff Period 2 halftime transition jumps; Game 3 has no comparable jump (`max=47.47 m/s`).
 - Game 3 EPTS remaps `22` positional pairs per line across `11` dynamic `<DataFormatSpecification>` blocks and adds `1,395` `CARRY` events (contributing alongside lower ball missingness to higher `ACTIVE_ESTIMATED` share).
-- **Licensing caveat:** The official Metrica repository contains **no formal `LICENSE` file**; its README requests responsible use and public attribution. Commercial and redistribution terms remain unspecified.
+
+**SkillCorner Open Data (20/20 matches, `10 Hz`, JSONL + `phases_of_play.csv`):**
+From [SkillCorner/opendata](https://github.com/SkillCorner/opendata) (2024/2025 Australian A-League, commit `4340d274572876239c154c90bc507a9b3250a656`): all `20` matches pass LFS SHA-256 verification and yield **`118,794`** finite `1 Hz` camera-present team-frames across exact per-match pitch dimensions (`105×68 m` [`10`], `106×68 m` [`6`], `104×68 m` [`4`]). Every player observation carries an explicit `is_detected ∈ {True, False}` flag and authoritative `playing_time` interval, alongside `image_corners_projection` camera polygons and `44`-column `phases_of_play.csv` annotations (`8` `TIP` + `8` `OTIP` labels).
+
+**Licensing caveats:** The official Metrica repository contains **no formal `LICENSE` file** (README requests responsible use and attribution; commercial/redistribution terms unspecified). SkillCorner Open Data is distributed under the **MIT License** (copyright notice & attribution required).
 
 ## 3. Methodology
 
-- **Representation (`DEC-008`):** Read-only dense NumPy core (`player_xy [T, N, 2] float32`, `timestamps_s float64`, `frame_ids int32`, `periods uint8`, `uint8` statuses, `uint16` anomaly flags) plus separate `events_df`.
-- **Coordinate frame & metrics (`src/tactiq/metrics/`):** Transformed in `float64` to `metric_center` (`x_m = (x - 0.5) L`, `y_m = (0.5 - y) W`, `L=105 m`, `W=68 m`). Outfield shape metrics exclude `inferred_gk`, deduplicate exact-coordinate pairs **only** when `raw_team_obs > 11`, and mask frames with `< min_players`. Kinematics use central differences strictly on contiguous same-period `OBSERVED` triples.
+- **Representation (`DEC-008`):** Read-only dense NumPy core (`player_xy [T, N, 2] float32`, `timestamps_s float64`, `frame_ids int32`, `periods uint8`, `uint8` statuses, `uint16` anomaly flags) plus separate `events_df`. SkillCorner provider-estimated coordinates, `camera_polygon [T, 4, 2]`, `camera_present [T]`, and `ball_z` live separately inside read-only `SkillCornerExtras`.
+- **Coordinate frame & metrics (`src/tactiq/metrics/`):** Transformed in `float64` to `metric_center` (`x_m = (x - 0.5) L`, `y_m = (0.5 - y) W`; Metrica `105 × 68 m`, SkillCorner exact per-match dimensions). Outfield shape metrics exclude `inferred_gk`, deduplicate exact-coordinate pairs **only** when `raw_team_obs > 11`, and mask frames with `< min_players`. Kinematics use central differences strictly on contiguous same-period `OBSERVED` triples.
 - **Quality & play-state filtering (`src/tactiq/quality/`):** Non-destructive flags mark `player_speed > 12 m/s`, `ball_speed > 45 m/s`, and `pre_kickoff_window` frames. A conservative event + `ball_obs_status` state machine estimates `ACTIVE_ESTIMATED`, `STOPPAGE_ESTIMATED`, `PRE_KICKOFF`, and `UNKNOWN`.
-- **Features & LOMO clustering (`src/tactiq/features/`, `src/tactiq/discovery/`):** `1 Hz` (`step=25`) active-play, non-flagged rows using 8 features (`centroid_x`, `centroid_y` attacking-direction oriented, `width_trimmed` p5–p95, `length_trimmed` p5–p95, `spread`, `convex_hull_area`, `def_line_back4_mean`, `mean_team_speed`). Variants compare `full_raw` (8), `shape_only` (7, no speed), and `full_savgol` (8, Savitzky-Golay on `(vx, vy)`, `window=11` [`0.44 s`], `polyorder=2`). `StandardScaler` + K-Means + full-covariance GMM (`k=4`, `seed=42`) are fitted **strictly on training matches** across all 3 LOMO splits (`G1+G2→G3`, `G1+G3→G2`, `G2+G3→G1`).
-- **Degradation & error detection (`src/tactiq/experiments/`, Phase 5):** Seeded operators (`seed=42`) run on compact `{t-r..t+r}` neighborhoods of `G3` (`min_players_eval=3`) under `rand_0/10/20/30`, `edge_26m/22m/18m` (`|y| > τ`), and `noise_0.5/1.0/2.0m` (i.i.d. per frame). Binary error target: `is_error = (gmm_pred_degraded != gmm_pred_reference)`. Frame-level AUROC compares predictive entropy `H`, minimum GMM Mahalanobis distance `dM_min = min_c ||(x - μ_c) L_c||_2`, and `missing_count = max(0, 10 - n_observed)`.
+- **Features & LOMO clustering (`src/tactiq/features/`, `src/tactiq/discovery/`):** `1 Hz` (`step=25` at `25 Hz`, `step=10` at `10 Hz`) active-play, non-flagged rows using 8 features (`centroid_x`, `centroid_y` attacking-direction oriented, `width_trimmed` p5–p95, `length_trimmed` p5–p95, `spread`, `convex_hull_area`, `def_line_back4_mean`, `mean_team_speed`). Variants compare `full_raw` (8), `shape_only` (7, no speed), and `full_savgol` (8, Savitzky-Golay on `(vx, vy)`, `window=11` [`0.44 s`], `polyorder=2`). `StandardScaler` + K-Means + full-covariance GMM (`k=4`, `seed=42`) are fitted **strictly on training matches** across all 3 LOMO splits (`G1+G2→G3`, `G1+G3→G2`, `G2+G3→G1`).
+- **Degradation & error detection (`src/tactiq/experiments/`, Phase 5):** Seeded operators run on compact `{t-r..t+r}` neighborhoods of `G3` (`min_players_eval=3`) under `rand_0/10/20/30`, `edge_26m/22m/18m` (`|y| > τ`), `noise_0.5/1.0/2.0m` (i.i.d. per frame), real camera-polygon replay, and AR(1) temporally correlated jitter. Binary error target: `is_error = (gmm_pred_degraded != gmm_pred_reference)`. Frame-level AUROC compares predictive entropy `H`, minimum GMM Mahalanobis distance `dM_min = min_c ||(x - μ_c) L_c||_2`, and `missing_count = max(0, 10 - n_observed)`.
 
 ## 4. Results
 
-### 4.1 Leave-One-Match-Out (LOMO) stability (`k = 4`)
+Results progress from controlled cross-schema Metrica ablations (`fig1–fig4`), to real broadcast camera-polygon replay (`fig5`), imputation vs. uncertainty provenance (`fig6`), native tactical-phase missingness across all `20` SkillCorner matches (`fig7`, `fig9`), and AR(1) noise / initialization robustness (`fig8`).
+
+### 4.1 Controlled Metrica cross-schema ablations (`G1+G2 → G3`, `fig1–fig3`)
+
+#### Leave-One-Match-Out (LOMO) stability (`k = 4`)
 
 See [`fig3_lomo_stability.png`](../reports/figures/phase4/fig3_lomo_stability.png) and [`phase4_3match_results.json`](../reports/phase4_3match_results.json).
 
 - `full_raw` and `full_savgol` achieve consistent K-Means silhouette across all 3 splits (`0.224→0.213` on `G1+G2→G3`, `0.222→0.233` on `G1+G3→G2`, `0.219→0.219` on `G2+G3→G1`).
 - `shape_only` maintains K-Means silhouette (`0.234→0.235`, `0.226→0.205`, `0.232→0.213`) but exhibits lower GMM silhouette on `G1+G2→G3` (`0.121→0.129` vs `0.181→0.200` for `full_raw`).
 
-### 4.2 Unseen cross-schema masking (`G1+G2 → degraded G3`)
+#### Unseen cross-schema masking (`G1+G2 → degraded G3`)
 
 See [`fig1_dropout_asymmetry.png`](../reports/figures/phase4/fig1_dropout_asymmetry.png) and [`fig2_entropy_vs_mahalanobis.png`](../reports/figures/phase4/fig2_entropy_vs_mahalanobis.png).
 
@@ -61,7 +75,7 @@ See [`fig1_dropout_asymmetry.png`](../reports/figures/phase4/fig1_dropout_asymme
 - **Position noise vs feature choice:** Under `noise_0.5 / 1.0 / 2.0 m`, `full_raw` collapses (`KM ARI=-0.001 / 0.000 / 0.000`; `MAE_S=8.91 / 19.81 / 41.81 m/s`). Vector Savitzky-Golay (`full_savgol`) cuts speed error ~4.3–6× (`1.46 / 4.04 / 9.77 m/s`), partially recovering `noise_0.5m` (`KM ARI=0.451`, `GMM ARI=0.536`) before collapsing at `1.0–2.0 m`. `shape_only` remains stable throughout (`KM ARI=0.940 / 0.885 / 0.779`; `GMM ARI=0.894 / 0.783 / 0.612`).
 - **Entropy vs Mahalanobis shift (`H6`):** On `edge_18m`, mean GMM entropy *drops* (`dH=-0.103` `full_raw`/`full_savgol`, `-0.207` `shape_only`) while `dM_min` rises (`+2.88` to `+3.02`). On `full_raw` noise, entropy collapses to `0.000–0.001` (`dH≈-0.304`) while `dM_min` rises `+5.53 / +15.89 / +37.42`.
 
-### 4.3 Frame-level GMM error-detection AUROC (`G1+G2 → degraded G3`)
+#### Frame-level GMM error-detection AUROC (`G1+G2 → degraded G3`)
 
 Source: [`reports/phase5_ood_auroc.json`](../reports/phase5_ood_auroc.json).
 
@@ -85,11 +99,9 @@ Source: [`reports/phase5_ood_auroc.json`](../reports/phase5_ood_auroc.json).
 
 **Interpretation:** `AUROC(H)` fails completely under structured edge dropout (`0.364–0.502`), actually *inverting* on `shape_only` (`0.364`). Both `dM_min` (`0.762–0.770`) and the trivial `missing_count` baseline (`0.801–0.812`) cleanly separate errors under dropout, with `missing_count` slightly stronger on pure player-dropout regimes. Conversely, when perturbations stay on-manifold (`shape_only` noise), `H` strongly detects boundary-crossing errors (`0.791–0.902`) while `dM_min` sits near chance (`0.476–0.504`). Under catastrophic uniform velocity shift (`full_raw` noise, `86.5–86.6%` errors), *within-batch* ranking fails for all three detectors because nearly every frame is shifted far off-manifold simultaneously.
 
-### 4.4 Temporal smoothing baseline & composite uncertainty (`G1+G2 → G3`)
+#### Temporal smoothing baseline & composite uncertainty (`G1+G2 → G3`)
 
 Source: [`reports/phase5_5_results.json`](../reports/phase5_5_results.json). Markov transition matrix `T` (Laplace `α = 1.0`) and composite detectors were fitted **strictly on `G1+G2`** (self-degraded with `seed=101/102`), never touching `G3` labels (`seed=42`). Sequences break across team, period, and gaps `> 2.0 s`.
-
-**Temporal smoothing (clean flicker & degraded self-consistency):**
 
 | Variant | Decoder | Clean Flicker (/min) | `rand_20` ARI (Agree %) | `edge_18m` ARI (Agree %) |
 | --- | --- | --- | --- | --- |
@@ -104,8 +116,6 @@ Source: [`reports/phase5_5_results.json`](../reports/phase5_5_results.json). Mar
 
 Temporal smoothing cuts clean flicker roughly in half (`-51%` to `-54%` with `maj_11`) and substantially stabilizes **uncorrelated** random dropout (`rand_20` ARI `+0.187` `full_raw`, `+0.131` `shape_only`), but **cannot correct persistent systematic edge-dropout bias** (`edge_18m` remains flat at `0.052–0.061` / `0.139–0.156`).
 
-**Composite vs. individual error-detection AUROC on unseen `G3`:**
-
 | Variant | Condition | Err % | `H` | `dM_min` | `miss` | `rank_avg` | `logreg` |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `full_raw` | `rand_20` | `29.3%` | `0.676` | `0.675` | `0.736` | **`0.801`** | `0.565` |
@@ -119,7 +129,7 @@ Temporal smoothing cuts clean flicker roughly in half (`-51%` to `-54%` with `ma
 
 *(LogisticRegression weights fit strictly on `G1+G2` self-degraded splits — `full_raw` `[H, dM, miss] = [-0.053, 0.824, 0.047]`, dominated by noise collapse; `shape_only` `[0.842, -0.153, 1.904]`, balancing boundary uncertainty and missingness.)*
 
-### 4.5 Permutation-invariant Hungarian role matching, centroid bias & role flips (`G1+G2 → G3`)
+### 4.2 Permutation-invariant Hungarian role matching & centroid bias (`fig4`)
 
 Source: [`reports/phase6_role_bias_results.json`](../reports/phase6_role_bias_results.json) and [`fig4_centroid_bias_and_role_flips.png`](../reports/figures/phase6/fig4_centroid_bias_and_role_flips.png). A 10-role centroid-relative formation template (attacking-direction oriented, excluding `inferred_gk`, reusing the exact `raw_team_obs > 11` overlap deduplication rule) was fitted strictly on `13,324` complete 10-outfield `ACTIVE_ESTIMATED` team-frames from `G1+G2` via alternating Hungarian refinement (`scipy.optimize.linear_sum_assignment`; converged in `14` iterations to `0.0000 m` final shift). Partial frames (`k < 10`) are solved with rectangular `k × 10` assignment, leaving missing roles explicitly unassigned (`-1`/`NaN`) without imputation.
 
@@ -140,11 +150,9 @@ Two methodological pitfalls emerge directly from these numbers:
 1. **Symmetric cancellation hides severe lateral distortion:** Signed mean `dy` bias stays near zero across every touchline condition (`-0.06` to `+0.03 m`) because left- and right-wing dropouts cancel across frames. Frame-level magnitude metrics expose the true distortion: `|dy|` reaches `2.14–4.99 m`, mean `||Δc||₂` reaches `2.35–5.46 m` (~`1.5×` matched random dropout), and the 95th percentile reaches `7.20–12.49 m`.
 2. **Consistent backward `dx` bias and disproportionate role instability:** Dropping wide players induces a small systematic backward shift (`dx` bias `-0.31` to `-0.46 m`), consistent with wide players sitting slightly further forward on average than central players. Because Hungarian assignment uses centroid-relative coordinates, centroid shift cascades into role swaps among players who were never missing: `edge_26m` (`12.8%` drop: `18.75%` flips) matches `rand_20` (`20.0%`: `18.83%`), `edge_22m` (`22.0%`: `28.18%`) exceeds `rand_30` (`30.1%`: `25.30%`), and `edge_18m` flips **`37.93%`** of still-observed player-frames.
 
-### 4.6 Multi-seed degradation variance & 95% Student-*t* confidence intervals (Phase 7)
+### 4.3 Multi-seed degradation variance & 95% Student-*t* confidence intervals
 
-Source: [`reports/phase7_multiseed_ci.json`](../reports/phase7_multiseed_ci.json). To verify that single-seed (`42`) headline gaps exceed stochastic masking variance, we evaluated `5` degradation seeds (`[42, 43, 44, 45, 46]`) on the exact frozen `G1+G2` models (`random_state=42`) and 10-role Hungarian template. Seed `42` reproduced Phases 4.5, 5, and 6 verbatim (`max |diff| = 0.00e+00`). Deterministic touchline/edge conditions have zero seed variance (`det`).
-
-**Clustering & OOD summary (`mean ± std`, `n = 5` seeds; `det` = 1 deterministic run):**
+Source: [`reports/phase7_multiseed_ci.json`](../reports/phase7_multiseed_ci.json). To verify that single-seed (`42`) headline gaps exceed stochastic masking variance, we evaluated `5` degradation seeds (`[42, 43, 44, 45, 46]`) on the exact frozen `G1+G2` models (`random_state=42`) and 10-role Hungarian template. Seed `42` reproduced prior phases verbatim (`max |diff| = 0.00e+00`). Deterministic touchline/edge conditions have zero seed variance (`det`).
 
 | Variant | Condition | `KM ARI` | `GMM ARI` | `H_deg` | `dM_min` | `AUROC(H)` | `AUROC(dM_min)` | `AUROC(miss)` |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -178,20 +186,20 @@ Source: [`reports/phase7_multiseed_ci.json`](../reports/phase7_multiseed_ci.json
 | `edge_22m` (`det`) | `22.03` | `3.89` | `10.32` | `28.18` |
 | `edge_18m` (`det`) | `32.82` | `5.46` | `12.49` | `37.93` |
 
-**Headline separation (`edge_22m` vs `rand_30` 95% Student-*t* CI, `df = 4`):** `KM ARI` (`full_raw`: `0.429` vs `0.488 ± 0.006 [0.481, 0.495]`, `-10.1 SD`; `shape_only`: `0.416` vs `0.491 ± 0.006 [0.484, 0.498]`, `-13.2 SD`), `shape_only` `GMM ARI` (`0.171` vs `0.261 ± 0.005 [0.255, 0.268]`, `-17.1 SD`), role flips (`28.18%` vs `25.17 ± 0.20% [24.93, 25.42]`, `+15.3 SD`), `||Δc||₂` mean (`3.89` vs `3.55 ± 0.02 m`, `+15.3 SD`), and `||Δc||₂` p95 (`10.32` vs `8.18 ± 0.08 m`, `+25.3 SD`) all fall well outside seed variance. *Nuance:* on `full_raw` **GMM** ARI specifically, `edge_22m` (`0.238`) sits slightly above `rand_30` (`0.226 ± 0.007 [0.218, 0.234]`, `+1.9 SD`); at `edge_18m` (`32.8%` drop), `full_raw` GMM collapses to `0.061`. *(Note: these intervals measure masking-seed variance on fixed `G1+G2` models and one held-out match `G3`, not match-sampling or initialization variance.)*
+**Headline separation (`edge_22m` vs `rand_30` 95% Student-*t* CI, `df = 4`):** `KM ARI` (`full_raw`: `0.429` vs `0.488 ± 0.006 [0.481, 0.495]`, `-10.1 SD`; `shape_only`: `0.416` vs `0.491 ± 0.006 [0.484, 0.498]`, `-13.2 SD`), `shape_only` `GMM ARI` (`0.171` vs `0.261 ± 0.005 [0.255, 0.268]`, `-17.1 SD`), role flips (`28.18%` vs `25.17 ± 0.20% [24.93, 25.42]`, `+15.3 SD`), `||Δc||₂` mean (`3.89` vs `3.55 ± 0.02 m`, `+15.3 SD`), and `||Δc||₂` p95 (`10.32` vs `8.18 ± 0.08 m`, `+25.3 SD`) all fall well outside seed variance. *Nuance:* on `full_raw` **GMM** ARI specifically, `edge_22m` (`0.238`) sits slightly above `rand_30` (`0.226 ± 0.007 [0.218, 0.234]`, `+1.9 SD`); at `edge_18m` (`32.8%` drop), `full_raw` GMM collapses to `0.061`. *(Note: these intervals measure masking-seed variance on fixed `G1+G2` models and one held-out match `G3`, not match-sampling or initialization variance; see Sections 4.6 and 4.7.)*
 
-### 4.7 Real broadcast partial observability & camera-polygon replay (Phases 8–8.6)
+### 4.4 Real broadcast partial observability & camera-polygon replay (`fig5`)
 
 Sources: [`reports/data_audit/skillcorner_audit.md`](../reports/data_audit/skillcorner_audit.md), [`reports/phase8_camera_polygon_replay.json`](../reports/phase8_camera_polygon_replay.json), and [`fig5_real_camera_polygon_replay.png`](../reports/figures/phase8/fig5_real_camera_polygon_replay.png).
 
-**Phase 8 — SkillCorner Open Data audit (3 MIT-licensed A-League matches, commit `4340d274572876239c154c90bc507a9b3250a656`):**
+**SkillCorner Open Data audit (initial 3 MIT-licensed A-League matches, commit `4340d274572876239c154c90bc507a9b3250a656`):**
 We fetched 3 `10 Hz` broadcast-tracking matches (`1996435`: `105×68 m`, `2015213`: **`106×68 m`**, `2017461`: `105×68 m`) with LFS SHA-256 verification. Empirical GK period flips and `y_top_left > y_bottom_left` on `100%` of camera-present frames confirm direct alignment with `metric_center` (`origin="center"`, `+x` right, `+y` up). Three structural findings characterize real broadcast missingness:
 
 - **Camera-cut trap:** `12.1%–18.3%` of *populated* tracking frames (`5,270–8,869` per match) lack `image_corners_projection` and are `98.85%–99.97%` extrapolated (replays/cuts), inflating naive extrapolation rates from `25.13%–38.69%` to `34.20%–48.84%`.
 - **High native missingness during play:** Even restricted to `camera_present` frames, **`74.1%–93.7%`** of team-frames have `< 10` detected outfield players (mean `6.52–8.00`), with gap lengths median `3.3–4.1 s`, p95 `20.5–23.8 s`, max `128.5–210.0 s` inside `playing_time`. Ball in-period is `18.96%–30.88%` missing, `14.59%–19.89%` extrapolated, and `54.53%–61.14%` detected.
 - **Perspective-trapezoid asymmetry:** The broadcast frustum is far narrower in the foreground (`bottom = 14.2–23.5 m` vs. `top = 63.6–70.6 m`), creating a consistent near-side (`y < 0`) vs. far-side (`y ≥ 0`) extrapolation gap (`+1.75` to `+2.95 pp` across all 3 matches).
 
-**Phase 8.5 — `SkillCornerExtras` adapter & real polygon replay (`G1+G2 → unseen G3 EPTS`):**
+**`SkillCornerExtras` adapter & real polygon replay (`G1+G2 → unseen G3 EPTS`):**
 `load_skillcorner_match(mode="detected_only")` enforces `DEC-008` provenance by masking `is_detected=False` to `NaN`/`MISSING` in `TrackingData`, isolating extrapolated coordinates inside read-only `SkillCornerExtras` (`EstimateSource.EXTRAPOLATED`), and mapping authoritative `playing_time` to `CONFIRMED_ACTIVE`/`CONFIRMED_INACTIVE`. We replayed **`102,919`** real camera-present, ball-observed SkillCorner trapezoids (`1996435`: `34,692`, `2015213`: `36,519`, `2017461`: `31,708`) ball-`x`-anchored across `5` seeds (`[42..46]`) onto unseen Metrica `G3`, matching dropout rate against deterministic symmetric edge (`|y| > 14.902 m`) and uniform random dropout (`p = 0.4245`):
 
 | Variant | Condition | Drop % | `KM ARI` | `GMM ARI` | `dH` | `dM_min` | `AUROC(H)` | `AUROC(dM_min)` | `AUROC(miss)` |
@@ -213,7 +221,7 @@ We fetched 3 `10 Hz` broadcast-tracking matches (`1996435`: `105×68 m`, `201521
 - **Period 2 `dy_world` vs. oriented `dy` insight:** Because the near sideline (`y < 0`) loses `52.02%` of players vs. `32.92%` far (`y ≥ 0`), the true centroid drifts sharply away from the camera (**`dy_world = +3.26 ± 0.10 m`**). Attacking-direction normalization rotates Period 2 `-x` teams by `180°`, hiding this systematic camera bias in oriented `dy` (`-0.04 ± 0.05 m`) even while `||Δc||₂` p95 spikes to **`20.80 ± 0.17 m`** (`1.87×` random, `1.39×` symmetric edge).
 - **Methodological caveat (panning anticipation):** Uncoupled cross-match polygon replay produces higher dropout (`42.45%`) than SkillCorner's native camera-present rate (`25.13%–38.69%`), because random pairing omits human/operator framing anticipation (and `32%` missing-ball frames in `G3` fall back to team centroid `x`).
 
-### 4.8 Non-destructive missing-position imputation baselines (Phases 9–9.5)
+### 4.5 Non-destructive missing-position imputation baselines (`fig6`)
 
 Sources: [`src/tactiq/imputation/baselines.py`](../src/tactiq/imputation/baselines.py), [`reports/phase9_imputation_eval.json`](../reports/phase9_imputation_eval.json), and [`fig6_imputation_recovery_vs_provenance.png`](../reports/figures/phase9/fig6_imputation_recovery_vs_provenance.png).
 
@@ -248,13 +256,12 @@ We implemented three transparent, read-only reconstruction baselines that leave 
 
 **Core `DEC-008` takeaway:** Bounded `constant_velocity_extrapolation` is the clear honest baseline on real broadcast panning — it fills `25.2%` of dropped player-frames, raises `KM ARI` (`+0.103 / +0.116`), cuts role flips (`-8.49 pp`), and preserves uncertainty monitoring (`AUC_post = 0.792` `full_raw`, `0.756` `shape_only`). Conversely, naive `role_template` filling destroys kinematics via teleport spikes (`dM_min = 83.46` on `rand_20`, `14.43` on `camera_polygon`), **artificially suppresses `shape_only` `dM_min` (`5.35 → 1.82` on `edge_18m`, `5.30 → 2.44` on `camera_polygon`)**, blinds `AUC_post` (`0.500`), fails to correct centroid bias, and worsens Hungarian role flips (`+13.6` to `+17.7 pp`). Separating `OBSERVED` from `EstimateSource` is therefore essential before passing imputed tracking to downstream models.
 
-### 4.9 Domain-label validation on native SkillCorner `phases_of_play.csv` (Phases 10–10.5)
+### 4.6 Native tactical phases & 20-match confidence intervals (`fig7`, `fig9`)
 
-Sources: [`reports/phase10_skillcorner_phases.json`](../reports/phase10_skillcorner_phases.json) and [`fig7_phase_missingness_and_const_vel.png`](../reports/figures/phase10/fig7_phase_missingness_and_const_vel.png).
+Sources: [`reports/phase10_skillcorner_phases.json`](../reports/phase10_skillcorner_phases.json), [`fig7_phase_missingness_and_const_vel.png`](../reports/figures/phase10/fig7_phase_missingness_and_const_vel.png), [`reports/phase13_skillcorner_20m.json`](../reports/phase13_skillcorner_20m.json), and [`fig9_skillcorner_20m_cis.png`](../reports/figures/phase13/fig9_skillcorner_20m_cis.png).
 
-**Schema & evaluation pool:** Each match's `{id}_phases_of_play.csv` (`44` columns; `1996435`: `442` rows, `2015213`: `490`, `2017461`: `433`) contains non-overlapping half-open `[frame_start, frame_end)` intervals pairing 8 in-possession (`TIP`: `build_up`, `create`, `finish`, `direct`, `chaotic`, `set_play`, `transition`, `quick_break`) and 8 out-of-possession (`OTIP`: `high_block`, `medium_block`, `low_block`, `defending_direct`, `chaotic`, `defending_set_play`, `defending_transition`, `defending_quick_break`) phase labels. Evaluating strictly on `camera_present == True` frames at `1 Hz` (`step=10` at `10 Hz`) with exact per-match pitch dimensions (`106×68 m` for `2015213`) yields **`17,134`** finite team-frames (`1996435`: `6,106`, `2015213`: `5,714`, `2017461`: `5,316`). We strictly separate `detected_only` (`TrackingData`), bounded `const_vel` (`max_gap_s=1.5 s`), and SkillCorner's `EXTRAPOLATED` upper-bound reference.
-
-**Zero-shot cluster-to-phase alignment (`G1+G2` Metrica `k=4` → SkillCorner `EXTRAPOLATED` ref):**
+**Pilot `n = 3` matches (`phases_of_play.csv` schema & zero-shot transfer):**
+Each match's `{id}_phases_of_play.csv` (`44` columns; `1996435`: `442` rows, `2015213`: `490`, `2017461`: `433`) contains non-overlapping half-open `[frame_start, frame_end)` intervals pairing 8 in-possession (`TIP`: `build_up`, `create`, `finish`, `direct`, `chaotic`, `set_play`, `transition`, `quick_break`) and 8 out-of-possession (`OTIP`: `high_block`, `medium_block`, `low_block`, `defending_direct`, `chaotic`, `defending_set_play`, `defending_transition`, `defending_quick_break`) labels. Restricting strictly to `camera_present == True` frames at `1 Hz` (`step=10`) with exact per-match pitch dimensions (`106×68 m` for `2015213`) yields **`17,134`** finite team-frames (`1996435`: `6,106`, `2015213`: `5,714`, `2017461`: `5,316`). We strictly separate `detected_only` (`TrackingData`), bounded `const_vel` (`max_gap_s=1.5 s`), and SkillCorner's `EXTRAPOLATED` upper-bound reference.
 
 | Variant | Target | `n` | Labels | `NMI` (KM / GMM) | `ARI` (KM / GMM) | Purity (KM / GMM) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -269,7 +276,7 @@ Sources: [`reports/phase10_skillcorner_phases.json`](../reports/phase10_skillcor
 
 Unsupervised `k=4` shape clusters transfer zero-shot across leagues, providers, and sampling rates (`25 Hz → 10 Hz`) to capture macro possession/block state (`~70%` `TIP` vs `OTIP` purity vs `50%` chance), though not fine-grained 15-way tactical sub-phases.
 
-**Native camera-exit missingness & bias across all 16 tactical phases (`2.6×` spread):**
+**Pilot `n = 3` native missingness & bias (`2.6×` spread):**
 
 | Poss | Phase | `n` | Missing % | Cov % (`≥3`) | `b_W` (m) | `b_L` (m) | `\|\|Δc\|\|₂` (m) | `p95` (m) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -290,9 +297,7 @@ Unsupervised `k=4` shape clusters transfer zero-shot across leagues, providers, 
 | `OTIP` | `defending_set_play` | `363` | **`17.9`** | `99.7` | `-1.73` | `-4.59` | **`2.14`** | `7.17` |
 | `OTIP` | `low_block` | `1,810` | **`17.0`** | `99.6` | `-2.24` | `-7.80` | `3.51` | `11.19` |
 
-Broadcast camera missingness is strongly **tactically non-random**: stretched, high-tempo phases (`transition`, `high_block`, `quick_break`, `defending_transition`) lose `35.4%–44.7%` of players with `-14.4` to `-17.5 m` trimmed length shrinkage, whereas compact phases (`low_block`, `defending_set_play`) lose only `17.0%–17.9%`.
-
-**`detected_only` vs. `const_vel` (`1.5 s`) vs. `EXTRAPOLATED` reference (pooled 3 matches):**
+**Pilot `n = 3` `detected_only` vs. `const_vel` (`1.5 s`) vs. `EXTRAPOLATED` reference:**
 
 | Method | Fill % | Variant | Cov % | `KM ARI` | `GMM ARI` | `dM_min` | `AUC_post` | `AUC_raw` | `AUC_dM` | `\|\|Δc\|\|₂` (m) | `p95` (m) |
 | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -301,9 +306,51 @@ Broadcast camera missingness is strongly **tactically non-random**: stretched, h
 | `const_vel` (`1.5 s`) | `18.8` | `full_raw` | **`97.5`** | **`0.474`** | **`0.379`** | `4.85` | **`0.772`** | `0.738` | **`0.704`** | **`4.86`** | **`13.47`** |
 | `const_vel` (`1.5 s`) | `18.8` | `shape_only` | **`97.8`** | **`0.419`** | **`0.294`** | `4.64` | **`0.741`** | `0.705` | **`0.681`** | **`4.86`** | **`13.47`** |
 
-Bounded `const_vel` reproduces Phase 9's synthetic replay gains directly on **native** broadcast gaps (`KM ARI +0.086 / +0.104`, `||Δc||₂ -0.80 m`) while keeping `AUC_post` (`0.772 / 0.741`) and `AUC_dM` (`0.704 / 0.681`) elevated. *Explicit caveats:* the `EXTRAPOLATED` reference is provider-estimated, not independently verified ground truth, and `phases_of_play.csv` labels are SkillCorner Game Intelligence annotations rather than raw observations.
+**Full `n = 20` SkillCorner corpus & match-level 95% Student-*t* CIs (`df = 19`):**
+Scaling from `n = 3` to **all `20/20` verified matches** (`0` skipped; **`118,794`** finite `1 Hz` camera-present team-frames; pitch dimensions: `105×68 m` [`10`], `106×68 m` [`6`], `104×68 m` [`4`]) confirms every pilot finding at match level:
 
-### 4.10 Stage 1 robustness: AR(1) temporally correlated jitter & model-init variance (Phase 11)
+- **Camera-cut trap:** `15.07 ± 0.98%` of populated frames (`99.70 ± 0.14%` extrapolated).
+- **Camera-present native extrapolation:** `28.65 ± 2.31%` (`SD = 4.94%`).
+- **Trapezoid widths:** `top = 61.85 ± 4.61 m` vs. `bottom = 18.99 ± 1.54 m`.
+- **Near-side (`y < 0`) vs. far-side (`y ≥ 0`) asymmetry:** `30.20 ± 2.28%` vs. `26.95 ± 2.44%` (**`+3.25 ± 0.85 pp`**, **`19/20`** matches have `near > far`; single exception `2013725`: `-1.2 pp`).
+
+| Metric | Phase 10 (`n = 3`) | Phase 13 (`n = 20`, `95% CI`) | Status |
+| --- | ---: | ---: | --- |
+| Per-match `TIP transition / OTIP low_block` ratio | `2.6×` (`44.7 / 17.0%`) | **`2.60 ± 0.32×`** (`39.9 / 16.4%`) | Confirmed |
+| Most-missing phase | `TIP transition` (`44.7%`) | **`OTIP high_block` (`45.4 ± 2.9%`)** | Re-ranked (`n=20`) |
+| Least-missing phase | `OTIP low_block` (`17.0%`) | **`OTIP defending_set_play` (`13.6 ± 2.7%`)** | Re-ranked (`n=20`) |
+| Zero-shot `TIP vs OTIP` purity (`full_raw / shape`) | `0.707 / 0.699` | **`0.730 ± 0.011 / 0.726 ± 0.010`** | Strengthened |
+| `const_vel` fill % (`max_gap_s=1.5 s`) | `18.8%` | **`18.34 ± 0.64%`** | Stable |
+| `full_raw` `KM ARI`: `det → cv` (`Δ`) | `0.388 → 0.474` (`+0.086`) | `0.375 → 0.461` (**`+0.086 ± 0.005`**, **`20/20`**↑) | Universal |
+| `shape_only` `KM ARI`: `det → cv` (`Δ`) | `0.315 → 0.419` (`+0.104`) | `0.298 → 0.398` (**`+0.100 ± 0.006`**, **`20/20`**↑) | Universal |
+| Mean `‖Δc‖₂` (m): `det → cv` (`Δ`) | `5.66 → 4.86` (`-0.80`) | `5.93 → 5.10` (**`-0.83 ± 0.05`**, **`20/20`**↓) | Universal |
+| `const_vel` `AUC_post / AUC_dM` (`full_raw`) | `0.772 / 0.704` | **`0.771 ± 0.015 / 0.693 ± 0.013`** | Confirmed |
+| `const_vel` `AUC_post / AUC_dM` (`shape_only`) | `0.741 / 0.681` | **`0.734 ± 0.018 / 0.665 ± 0.014`** | Confirmed |
+
+**All 16 `TIP`/`OTIP` phases (`n = 20` matches each, match-level `mean ± 95% Student-t CI`):**
+
+| Poss | Phase | `n` Frames | Missing % | `b_L` (m) | `b_W` (m) | `\|\|Δc\|\|₂` (m) | `p95` (m) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `OTIP` | `high_block` | `9,154` | **`45.4 ± 2.9`** | `-15.48 ± 1.18` | `-6.56` | **`9.97 ± 0.63`** | `17.07` |
+| `TIP` | `transition` | `2,133` | **`39.9 ± 2.8`** | `-15.60 ± 1.21` | `-4.09` | `9.18 ± 0.62` | **`19.41`** |
+| `TIP` | `quick_break` | `980` | `36.8 ± 2.2` | **`-16.41 ± 1.37`** | `-4.68` | `8.42 ± 0.59` | `16.07` |
+| `TIP` | `build_up` | `9,154` | `35.0 ± 2.9` | `-14.98 ± 1.10` | `-6.24` | `8.43 ± 0.65` | `16.04` |
+| `TIP` | `finish` | `13,571` | `32.9 ± 2.2` | `-14.28 ± 0.80` | `-4.11` | `7.23 ± 0.35` | `15.79` |
+| `TIP` | `direct` | `2,179` | `32.5 ± 2.6` | `-10.83 ± 0.98` | `-5.20` | `6.83 ± 0.63` | `16.07` |
+| `OTIP` | `defending_transition` | `2,133` | `31.9 ± 2.8` | **`-16.54 ± 1.41`** | `-4.47` | `7.53 ± 0.66` | `15.40` |
+| `OTIP` | `chaotic` | `5,685` | `28.2 ± 2.1` | `-10.53 ± 0.71` | `-3.67` | `5.84 ± 0.42` | `14.86` |
+| `OTIP` | `defending_direct` | `2,179` | `27.7 ± 2.3` | `-10.17 ± 1.01` | `-3.06` | `5.89 ± 0.55` | `14.67` |
+| `OTIP` | `medium_block` | `23,345` | `26.9 ± 3.8` | `-6.47 ± 0.95` | `-3.49` | `4.73 ± 0.57` | `11.20` |
+| `TIP` | `set_play` | `2,350` | `26.7 ± 2.7` | `-10.12 ± 0.95` | `-3.14` | `4.45 ± 0.46` | `9.90` |
+| `TIP` | `create` | `23,345` | `26.6 ± 3.3` | `-8.47 ± 1.10` | `-4.54` | `5.70 ± 0.63` | `12.61` |
+| `OTIP` | `defending_quick_break` | `980` | `24.8 ± 2.6` | `-12.34 ± 1.32` | `-4.97` | `5.63 ± 0.58` | `12.16` |
+| `TIP` | `chaotic` | `5,685` | `24.6 ± 2.1` | `-9.66 ± 0.76` | `-3.07` | `4.95 ± 0.40` | `12.51` |
+| `OTIP` | `low_block` | `13,571` | **`16.4 ± 2.4`** | `-7.43 ± 0.92` | `-2.22` | `3.41 ± 0.41` | `10.10` |
+| `OTIP` | `defending_set_play` | `2,350` | **`13.6 ± 2.7`** | **`-2.65 ± 0.74`** | `-1.20` | **`1.59 ± 0.36`** | `6.12` |
+
+At `n = 20`, every core finding replicates cleanly: the extreme-phase spread widens to **`3.34×`** (`OTIP high_block 45.4%` vs `OTIP defending_set_play 13.6%`), `TIP transition / OTIP low_block` locks at **`2.60 ± 0.32×`**, `const_vel (1.5 s)` improves **both** `KM ARI` and `GMM ARI` on **`20/20` matches** for both `full_raw` and `shape_only`, and zero-shot `TIP vs OTIP` purity rises to **`73.0%`**. *Explicit caveats:* the `EXTRAPOLATED` reference is provider-estimated (not optical ground truth), and `phases_of_play.csv` labels are SkillCorner Game Intelligence annotations rather than raw observations.
+
+### 4.7 Temporally correlated AR(1) jitter & model-initialization variance (`fig8`)
 
 Sources: [`reports/phase11_robustness_bundle.json`](../reports/phase11_robustness_bundle.json) and [`fig8_correlated_noise_and_init_var.png`](../reports/figures/phase11/fig8_correlated_noise_and_init_var.png).
 
@@ -335,24 +382,24 @@ Temporal correlation substantially dampens finite-difference amplification (cons
 | `full_raw` | `0.213 ± 0.000 / 0.200 ± 0.000` | `0.429 ± 0.000` vs `0.479 ± 0.000` (`-0.050`, **`5/5`** edge<rand) | `0.242 ± 0.003` vs `0.224 ± 0.001` (`+0.018`, `0/5` edge<rand) |
 | `shape_only` | `0.234 ± 0.001 / 0.146 ± 0.039` | `0.415 ± 0.001` vs `0.479 ± 0.002` (`-0.064`, **`5/5`** edge<rand) | `0.191 ± 0.046` vs `0.258 ± 0.003` (`-0.067 ± 0.043`, **`4/5`** edge<rand) |
 
-The `edge_22m < rand_30` `KM ARI` gap holds on **`5/5`** initialization seeds for both variants with negligible init variance (`SD ≤ 0.002`). `shape_only` GMM exhibits notable EM initialization sensitivity (`clean sil SD = 0.039`, `edge_22m SD = 0.046`, `4/5` edge<rand), while `full_raw` GMM reproduces the Phase 7 `edge_22m` nuance consistently (`0/5` edge<rand; collapses at `edge_18m` to `0.061`).
+The `edge_22m < rand_30` `KM ARI` gap holds on **`5/5`** initialization seeds for both variants with negligible init variance (`SD ≤ 0.002`). `shape_only` GMM exhibits notable EM initialization sensitivity (`clean sil SD = 0.039`, `edge_22m SD = 0.046`, `4/5` edge<rand), while `full_raw` GMM reproduces the `edge_22m` nuance consistently (`0/5` edge<rand; collapses at `edge_18m` to `0.061`).
 
-## 5. Consolidated Findings Matrix (Stage 1)
+## 5. Consolidated Findings Matrix
 
 | Core Claim | Exact Verified Metric | Dataset / Split | Figure |
 | --- | --- | --- | --- |
 | Structured edge dropout > random dropout (`H4`) | `edge_22m` (`22.0%`) vs `rand_30` (`30.1%`): `KM ARI` `0.429` vs `0.488 ± 0.006` (`-10.1 SD`, `5/5` init seeds); role flips `28.18%` vs `25.17 ± 0.20%` (`+15.3 SD`) | `G1+G2` CSV → `G3` EPTS | `fig1`, `fig4`, `fig8` |
 | Perspective trapezoid creates hidden `dy_world` bias | Near `52.0%` vs far `32.9%` dropped; `dy_world = +3.26 ± 0.10 m` (vs oriented `dy = -0.04 m`); `\|\|Δc\|\|₂` p95 `20.80 m` (`1.87×` rand) | `102,919` SkillCorner polys → `G3` | `fig5` |
-| Native broadcast missingness is tactically non-random (`2.6×`) | `TIP transition` `44.7%` (`b_L = -15.3 m`) vs `OTIP low_block` `17.0%` (`b_L = -7.8 m`) | `3` SkillCorner A-League (`17,134` rows) | `fig7` |
+| Native broadcast missingness is tactically non-random (`2.6–3.3×`) | `OTIP high_block` `45.4 ± 2.9%` vs `OTIP defending_set_play` `13.6 ± 2.7%` (`3.34×`); `TIP transition / low_block = 2.60 ± 0.32×`; `19/20` near > far (`+3.25 ± 0.85 pp`) | `20` SkillCorner A-League (`118,794` rows) | `fig7`, `fig9` |
 | Regime-dependent OOD & entropy miscalibration (`H6`) | `edge_18m`: `AUROC(H) = 0.364–0.502`, `dM_min = 0.762–0.770`, `miss = 0.801–0.812`; `shape_only` noise `0.5 m`: `H = 0.907`, `dM_min = 0.484` | `G1+G2` → `G3` EPTS | `fig2` |
-| `const_vel` recovers panning without blinding monitors | Native SkillCorner (`18.8%` fill): `KM ARI 0.388 → 0.474`, `AUC_post 0.743 → 0.772`; `role_template` suppresses `shape_only dM_min` (`5.30→2.44`) & blinds `AUC_post` (`0.500`) | `G3` replay & `3` SkillCorner | `fig6`, `fig7` |
+| `const_vel` recovers panning without blinding monitors | `20/20` matches improved (`ΔKM ARI +0.086 ± 0.005` `full_raw`, `+0.100 ± 0.006` `shape_only`; `AUC_post 0.771 / 0.734`); `role_template` blinds `AUC_post` (`0.500`) | `G3` replay & `20` SkillCorner | `fig6`, `fig7`, `fig9` |
 | Temporal noise correlation mitigates raw velocity collapse | `σ=0.5 m`: `full_raw` `MAE_S 8.97→0.91 m/s` (`KM ARI -0.000→0.678` at `ρ=0.98`); `σ=1.0 m, ρ=0.98` still collapses (`0.137`) | `G1+G2` → `G3` EPTS (`3` seeds) | `fig8` |
 
 ## 6. Related Work & Novelty Gap Matrix
 
 See [`docs/literature_review.md`](literature_review.md) for full bibliographic details, summaries, and remaining `[PENDING EXTERNAL VERIFICATION]` queries (conformal shift detection, 3D calibration benchmarks, and pitch-control bias under missing players). All entries below were verified against primary arXiv/NeurIPS/IEEE sources.
 
-| Research Area | Verified Primary Reference | Core Contribution | Gap / Relation to TactIQ Stage 1 |
+| Research Area | Verified Primary Reference | Core Contribution | Gap / Relation to TactIQ |
 | --- | --- | --- | --- |
 | Role discovery / formations | Bialkowski et al. (2014), IEEE ICDM | Minimum-entropy role partitioning on complete tracking | Assumes complete pitch; TactIQ quantifies centroid drift & role flips under partial observability |
 | Broadcast game-state reconstruction | Somers et al. (2024), CVPRW, `arXiv:2404.11335` | End-to-end broadcast CV tracking, calibration & GS-HOTA | Optimizes perception; TactIQ isolates downstream tactical-state bias & phase-dependent missingness |
@@ -360,24 +407,28 @@ See [`docs/literature_review.md`](literature_review.md) for full bibliographic d
 | OOD detection & shift uncertainty | Lee et al. (2018), NeurIPS, `arXiv:1807.03888`; Ovadia et al. (2019), NeurIPS, `arXiv:1906.02530` | Mahalanobis OOD score; shift degrades post-hoc calibration | TactIQ maps the regime split between `H`, `dM_min`, and `missing_count` under broadcast dropout |
 | Multi-agent tracking imputation | Choi et al. (2024), `arXiv:2408.10878` (MIDAS) | Set-Transformer trajectory imputation for occluded sports | Optimizes pointwise error; TactIQ exposes imputation-induced `dM_min` suppression & `AUC_post` blindness |
 
-**Tightened novelty statement:** TactIQ does **not** claim novel CV perception, OOD scoring formulas, or neural imputation architectures. Its defensible Stage 1 contribution is an **open, provenance-preserving (`DEC-008`) cross-schema benchmark** demonstrating (i) hidden asymmetric `dy_world` bias and `2.6×` tactically non-random broadcast missingness on real SkillCorner data, (ii) regime-dependent failure of predictive entropy vs. Mahalanobis/missingness signals, and (iii) why bounded `const_vel` preserves uncertainty monitoring while naive template imputation silently suppresses OOD signals.
+**Tightened novelty statement:** TactIQ does **not** claim novel CV perception, OOD scoring formulas, or neural imputation architectures. Its defensible contribution is an **open, provenance-preserving (`DEC-008`) cross-schema benchmark** demonstrating (i) hidden asymmetric `dy_world` replay drift (`+3.26 ± 0.10 m`), `19/20` near-side extrapolation asymmetry (`+3.25 ± 0.85 pp`), and **`3.34×` max/min** (`TIP transition / OTIP low_block = 2.60 ± 0.32×`) tactically non-random broadcast missingness across all `20/20` SkillCorner A-League matches, (ii) regime-dependent failure of predictive entropy vs. Mahalanobis/missingness signals, and (iii) why bounded `const_vel (1.5 s)` universally improves `20/20` matches while preserving uncertainty monitoring, whereas naive template imputation silently suppresses OOD signals.
 
 ## 7. Limitations & Threats to Validity
 
-- **Sample size & competition diversity:** `6` matches total across `2` sources (`3` anonymized Metrica CSV/EPTS matches, `3` Australian A-League `10 Hz` SkillCorner matches). Phase 7 & 11 CIs quantify masking-seed and model-init variance — **not** match-sampling variance across leagues or styles.
-- **Provider-derived references & labels:** SkillCorner's `EXTRAPOLATED` upper-bound reference is model-estimated (not optical ground truth), and `phases_of_play.csv` are Game Intelligence annotations. Uncoupled cross-match polygon replay (`42.45%` drop) exceeds native SkillCorner camera-present rates (`25.1%–38.7%`) due to omitted operator panning anticipation.
+- **Sample size & competition diversity:** `23` matches total across `2` sources (`3` anonymized Metrica CSV/EPTS matches, all `20` Australian A-League `10 Hz` SkillCorner matches across `104/105/106 × 68 m` pitches). Match-level 95% CIs cover one league (A-League); cross-league and European top-flight generalization remain open.
+- **Provider-derived references & labels:** SkillCorner's `EXTRAPOLATED` upper-bound reference is model-estimated (not optical ground truth), and `phases_of_play.csv` are Game Intelligence annotations. Uncoupled cross-match polygon replay (`42.45%` drop) exceeds native SkillCorner camera-present rates (`28.65 ± 2.31%` mean across `n=20`) due to omitted operator panning anticipation.
 - **Inferred heuristics:** Metrica goalkeeper identities, attacking directions (`inferred_gk`), substitution boundaries, and `PlayState` labels (`ACTIVE_ESTIMATED`) are derived heuristics — not ground-truth annotations.
 - **Observed patterns vs. confirmed mechanisms:** Nonuniform Metrica ball missingness (`32%–41%`) is not conclusively proven MNAR from raw files alone; complete recorded player spans are not independently verified positional ground truth; `y=±0.05` clamping hits and 1-frame overlaps in Metrica Games 1–2 are undocumented legacy CSV export behaviors absent in Game 3 EPTS.
-- **Synthetic noise & oracle template eligibility:** AR(1) noise is isotropic per player rather than shared camera-homography error across players; Phase 9's `role_template_fallback` used an oracle clean-reference eligibility mask (optimistic upper bound).
-- **Literature review open:** Primary-literature survey across the `[TO REVIEW]` slots in Section 6 must be completed before making any formal novelty claim or designing Stage 2 deep/sequence models.
+- **Synthetic noise & oracle template eligibility:** AR(1) noise is isotropic per player rather than shared camera-homography error across players; `role_template_fallback` used an oracle clean-reference eligibility mask (optimistic upper bound).
+- **Remaining unverified literature items:** The `[PENDING EXTERNAL VERIFICATION]` items in [`docs/literature_review.md`](literature_review.md) (conformal shift detection, 3D calibration benchmarks, and pitch-control FOV bias) must be checked against primary metadata before camera-ready submission.
 
-## 8. Stage 2 Next Steps
+## 8. Conclusion & Future Work
 
-1. Verify the remaining `[PENDING EXTERNAL VERIFICATION]` items listed in [`docs/literature_review.md`](literature_review.md) (conformal shift detection, 3D calibration benchmarks, and pitch-control FOV bias).
-2. Expand SkillCorner evaluation across additional matches from the `20` available A-League games to measure match-sampling variance.
-3. Parameterize shared camera-homography drift from BHITK/BroadTrack-style outputs and benchmark conformal / permutation-equivariant neural imputers (e.g., MIDAS-style) strictly retaining `EstimateSource` provenance.
+Across `23` verified matches spanning `3` tracking schemas, we demonstrate that broadcast partial observability is neither uniform nor benign: it disproportionately deletes stretched high-block and transition phases (`3.34×` spread), introduces hidden near-side `dy_world` centroid drift masked by orientation flipping, breaks predictive entropy under edge truncation, and flips up to `40.9%` of still-observed role assignments. Crucially, provenance matters as much as reconstruction: bounded `const_vel (1.5 s)` universally recovers `20/20` SkillCorner matches while keeping downstream uncertainty monitors active, whereas naive `role_template` imputation hides missingness and blinds `AUC_post` (`0.500`).
 
-## 9. Reproducibility Table (Phases 3–11)
+**Stage 3 future work:**
+
+1. **Targeted masked temporal modeling:** Bounded `const_vel (1.5 s)` already resolves `18.34 ± 0.64%` of native broadcast gaps cleanly; learned permutation-equivariant temporal imputers (e.g., MIDAS-style Set Transformers) should be benchmarked **only** on the multi-second (`> 1.5 s`) headroom that `const_vel` leaves unresolved, strictly retaining `EstimateSource` provenance and uncertainty monitoring.
+2. **Shared homography drift & conformal monitoring:** Replace isotropic AR(1) jitter with shared camera-homography covariance parameterized from BHITK/BroadTrack-style estimators, and test conformal/density-ratio shift detectors alongside `H`, `dM_min`, and `missing_count`.
+3. **Cross-league & broadcast CV expansion:** Complete the remaining `[PENDING EXTERNAL VERIFICATION]` citations in [`docs/literature_review.md`](literature_review.md), validate across additional competitions beyond the A-League, and connect an end-to-end broadcast CV pipeline (Stage 3) directly into the same `DEC-008` tracking contract.
+
+## 9. Reproducibility Table (Phases 3–13)
 
 All commands run from the repository root using `.venv/bin/python`. Every figure and JSON path listed below was verified non-empty on disk (`2026-12-23`).
 
@@ -393,3 +444,4 @@ All commands run from the repository root using `.venv/bin/python`. Every figure
 | 9 / 9.5 | `.venv/bin/python scripts/run_phase9_imputation_eval.py` + `plot_phase9_figure.py` | `42` | `244.38` | [`phase9_imputation_eval.json`](../reports/phase9_imputation_eval.json) | `fig6` |
 | 10 / 10.5 | `.venv/bin/python scripts/run_phase10_skillcorner_phases.py` + `plot_phase10_figure.py` | `42` | `65.23` | [`phase10_skillcorner_phases.json`](../reports/phase10_skillcorner_phases.json) | `fig7` |
 | 11 | `.venv/bin/python scripts/run_phase11_robustness_bundle.py` + `plot_phase11_figure.py` | noise `[42–44]`, init `[42–46]` | `140.80` | [`phase11_robustness_bundle.json`](../reports/phase11_robustness_bundle.json) | `fig8` |
+| 13 | `.venv/bin/python scripts/run_phase13_skillcorner_20m.py` + `plot_phase13_figure.py` | `42` | `107.00` | [`phase13_skillcorner_20m.json`](../reports/phase13_skillcorner_20m.json) | `fig9` |

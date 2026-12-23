@@ -269,3 +269,27 @@ Objective: resolve the three `[TO REVIEW]` slots in `docs/paper_draft.md` with v
 - Created `docs/literature_review.md` with 7 web-verified primary papers: Bialkowski et al. (2014, IEEE ICDM), Somers et al. (2024, CVPRW, `arXiv:2404.11335`), Claasen & de Villiers (2023/2024, `arXiv:2311.10361`, BHITK), Magera et al. (2024/2025, WACV 2025, `arXiv:2412.01721`, BroadTrack), Lee et al. (2018, NeurIPS, `arXiv:1807.03888`), Ovadia et al. (2019, NeurIPS, `arXiv:1906.02530`), and Choi et al. (2024, `arXiv:2408.10878`, MIDAS). Kept unverified topics (`conformal shift`, `TVCalib/PnLCalib/ProCC`, pitch-control bias, snippet-only `arXiv:2607.11548`) explicitly as `[PENDING EXTERNAL VERIFICATION]` with exact search queries.
 - Updated `docs/paper_draft.md` (status `Phases 0–12`, resolved Section 6 + tightened novelty claim, added Section 9 Reproducibility Table with exact commands, seeds, runtimes, JSONs, and figures). Link check verified `18/18` referenced report/figure files exist and are non-empty.
 - Updated `README.md` and `PROJECT_STATUS.md`. No commits or pushes performed; deep learning and broadcast CV remain deferred to Stage 2.
+
+## 2026-12-23 — Phase 13: scale SkillCorner corpus (`n = 3 → 20`) & match-level 95% CIs
+
+Objective: download and LFS SHA-256 verify the remaining 17 SkillCorner Open Data matches (`n = 20` total), run the native tactical-phase & camera-geometry pipeline with match-level 95% Student-*t* CIs (`df=19`), generate `fig9`, and update docs.
+
+- Downloaded `17/17` remaining matches cleanly via `scripts/download_skillcorner.py` (`20/20` verified in gitignored `data/raw/skillcorner/`, `0` tracked in Git; `105×68`: `10`, `106×68`: `6`, `104×68`: `4`).
+- Created `scripts/run_phase13_skillcorner_20m.py` → `reports/phase13_skillcorner_20m.json` (`107.0 s`, `118,794` finite `1 Hz` camera-present team-frames, `0` skipped).
+- Created `scripts/plot_phase13_figure.py` → `reports/figures/phase13/fig9_skillcorner_20m_cis.png` (300 dpi, Okabe-Ito). Visually inspected; added crisp translucent white bboxes behind `B1/B2/B3` mean labels to avoid touching scatter dots, then re-verified.
+- Key `n = 20` match-level CI findings:
+  - Camera-cut trap `15.07 ± 0.98%`; trapezoid `top = 61.85 m`, `bot = 18.99 m`; near-side (`y<0`) minus far-side (`y≥0`) `+3.25 ± 0.85 pp` (`19/20` matches near>far; outlier `2013725`: `-1.2 pp`).
+  - Phase missingness re-ranked cleanly at `n=20`: `OTIP high_block` `45.4 ± 2.9%` (#1) and `TIP transition` `39.9 ± 2.8%` (#2) vs `OTIP low_block` `16.4 ± 2.4%` and `OTIP defending_set_play` `13.6 ± 2.7%` (`3.34×` max/min; per-match `TIP transition / low_block` = `2.60 ± 0.32×`).
+  - Note: caught a 1-line stdout summary print that labeled `phase_ci[0]` as `TIP transition` after `OTIP high_block` took #1 — fixed print label in script; saved JSON `phase_ci` entries were exact.
+  - Zero-shot `TIP vs OTIP` purity `0.730 ± 0.011 / 0.726 ± 0.010`; `const_vel (1.5 s)` (`18.34 ± 0.64%` fill) improved **`20/20`** matches for both `KM ARI` (`+0.086 ± 0.005` / `+0.100 ± 0.006`) and `GMM ARI` (`+0.059 / +0.051`), reduced `||Δc||₂` `-0.83 ± 0.05 m`, and kept `AUC_post = 0.771 / 0.734`, `AUC_dM = 0.693 / 0.665`.
+- Updated `docs/paper_draft.md` (Section `4.11`, Findings Matrix, Limitations, Section 9), `README.md`, and `PROJECT_STATUS.md`. No commits or pushes performed.
+
+## 2026-12-23 — Phase 14: submission-ready paper polish & Stage 2 release prep
+
+Objective: tighten `docs/paper_draft.md` into a cohesive submission-ready manuscript across all 23 matches / 3 schemas / 9 figures, reconcile `docs/literature_review.md`, `README.md`, and `PROJECT_STATUS.md`, and run final release hygiene checks ahead of the combined Phase 13 + 14 commit.
+
+- Rewrote `docs/paper_draft.md` header (`Phases 0–14 — Stage 2 Release Ready`), Abstract (~200 words accurately distinguishing Phase 8.5 `+3.26 ± 0.10 m` `dy_world` replay drift vs Phase 13 `19/20` near > far `+3.25 ± 0.85 pp`), and Section 1 (Introduction + 4 bulleted contributions tied to verified outputs).
+- Updated Section 2 to summarize all `20/20` SkillCorner matches (`104/105/106 × 68 m`, `118,794` rows, MIT License) alongside the Metrica table.
+- Streamlined Section 4 narrative order (`4.1` controlled Metrica `fig1–fig3` → `4.2` Hungarian roles `fig4` → `4.3` 5-seed CIs → `4.4` real camera-polygon replay `fig5` → `4.5` imputation vs. provenance `fig6` → `4.6` native phases & 20-match CIs `fig7`, `fig9` → `4.7` AR(1) noise & init variance `fig8`), preserving every verified table and number verbatim.
+- Cleaned stale text in Sections 6–9 (`3.34×` / `2.60 ± 0.32×`, `[PENDING EXTERNAL VERIFICATION]`, concise **Conclusion & Future Work** targeting `> 1.5 s` temporal modeling headroom + Stage 3 broadcast CV, and Section 9 header `Phases 3–13`).
+- Updated `docs/literature_review.md` (`Post-Stage 2`, `23` matches, `3.34×` / `2.60 ± 0.32×`, `20/20` `const_vel`; all `7` verified citations intact), `README.md`, and `PROJECT_STATUS.md` (`Ready for Stage 2 Commit`). No commits, pushes, deep learning, or raw data mutations performed.
