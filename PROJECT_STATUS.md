@@ -1,6 +1,25 @@
 # Project status
 
-Last updated 2026-12-23. **Stage 3b complete (Phases 0–16D integrated in paper draft)** — Added **Section `4.9`** (`BroadcastCVExtras` contract, real `30.0 s` Bundesliga broadcast clip, ByteTrack fragmentation & dead-ID guard audit, `2×2` tiled ball detection, `fig11–fig13`) and updated Section `9` (`Phases 3–16D`) in [`docs/paper_draft.md`](docs/paper_draft.md).
+Last updated 2026-12-23. **Stage 3 complete (`Phases 0–16E`, `14` verified 300-dpi figures `fig1–fig14`)** — Phase 16E synthetic cut/replay stress test is integrated into [`docs/paper_draft.md`](docs/paper_draft.md) (Section `4.9` & Section `9`). Real multi-cut broadcast clip `data/raw/video/sample_clip_2.mp4` remains optional future validation.
+
+## Completed (Stage 3c — Paper Draft Wrap-Up for Phase 16E)
+
+- Updated [`docs/paper_draft.md`](docs/paper_draft.md) header to **`Phases 0–16E (Stage 3 Broadcast CV Complete, 14 verified 300-dpi figures fig1–fig14)`**.
+- Added **Phase 16E** synthetic cut/replay stress-test subsection in **Section `4.9`** (linking `build_phase16e_synthetic_clip.py`, `phase16e_cv_audit.json`, `phase16e_cv_downstream.json`, and `fig14_phase16e_cut_stress_test.png`) with explicit scope caveats (`single-clip synthetic splice`, `zeroshot_shape_only = {}`).
+- Added the **Phase 16E** row to **Section `9` Reproducibility Table** (`Phases 3–16E`).
+
+## Completed (Phase 16E — Synthetic Cut & Replay Stress Test)
+
+- Built [`scripts/build_phase16e_synthetic_clip.py`](scripts/build_phase16e_synthetic_clip.py) → gitignored `data/derived/cv_clips/sample_clip_2_synthetic.mp4` (`37.13 MiB`, `600` fr, `24.0 s`) + `data/derived/cv_clips/sample_clip_2_synthetic_gt.json` without touching `sample_clip.mp4`, `sample_clip.json`, or `sample_clip_v2.json`:
+  - `3` tactical wide-angle segments (`0–149`, `225–374`, `450–599`; `450` fr) interleaved with `2` synthetic non-tactical segments (`150–224` 4× warm-graded close-up crop + banner; `375–449` heavily blurred dark replay block; `150` fr).
+- Pure-NumPy `detect_shot_boundaries` (`ShotBoundaryResult`) and cut-aware `stitch_tracklets(..., shot_ids=...)` in [`src/tactiq/loading/cv_postprocess.py`](src/tactiq/loading/cv_postprocess.py) (exported in `src/tactiq/loading/__init__.py`) + `test_shot_boundary_detection_and_cut_aware_stitching` in [`tests/test_broadcast_cv.py`](tests/test_broadcast_cv.py).
+- Executed [`scripts/run_phase16e_stress_test.py`](scripts/run_phase16e_stress_test.py) (`77.13 s` on MPS, with optional `--gt-json` evaluation) → `data/derived/cv_clips/sample_clip_2.json`, [`reports/phase16e_cv_audit.json`](reports/phase16e_cv_audit.json), [`reports/phase16e_cv_downstream.json`](reports/phase16e_cv_downstream.json):
+  - **Cut detection (exact & `±2` fr):** GT `[150, 225, 375, 450]` vs. detected `[150, 225, 375, 450]` (`TP=4, FP=0, FN=0`, `P=1.00, R=1.00, F1=1.00`).
+  - **Tactical vs. replay classification:** `450` tactical / `150` rejected (`TP=450, TN=150, FP=0, FN=0`, `Acc=1.000`).
+  - **Cut-bounded stitching & dead-ID guard:** `146 → 131` slots (`15` merges, `0` overlaps), **`0` slots spanning detected cuts**, **`0` slots spanning GT cuts**. Dead-ID guard reverted `2,994` trailing `const_vel` fills and kept `362` internal fills.
+  - **Per-shot homography re-anchoring & honest `NO_HOMOGRAPHY`:** Re-anchored at frames `[0, 279, 532]`; generic Hough `_auto_anchor_homography` honestly flagged `54` frames (`225–278`) and `82` frames (`450–531`) awaiting `H₀` anchor (`NO_HOMOGRAPHY = 286/600` = `150` replay + `136` awaiting anchor; valid `H_t` = `314/600 = 52.3%`, PyrLK `reproj_error_m med = 0.0202 m`, `p95 = 0.0383 m`, `px med = 0.210`).
+  - **Ball & team coverage / zero-shot caveat:** `ball_observed = 39.5%` (`237/600` overall; `BALL_UNRESOLVED = 363`), `TEAM_UNRESOLVED = 449`, `mean_observed_tracks = 26.7/valid fr`. `zeroshot_shape_only` remained `{}` honestly because `load_broadcast_cv_clip` leaves `inferred_attack_direction` unknown on short clips (`def_line_back4_mean = NaN`).
+- Rendered and visually inspected [`scripts/plot_phase16e_figure.py`](scripts/plot_phase16e_figure.py) → [`reports/figures/phase16/fig14_phase16e_cut_stress_test.png`](reports/figures/phase16/fig14_phase16e_cut_stress_test.png) (`368.0 KiB`, `300 dpi`, left-aligned titles + right-aligned legends + gray awaiting-`H₀` bands, zero overlap).
 
 ## Completed (Stage 3b — Paper Draft Integration)
 
@@ -320,4 +339,4 @@ Last updated 2026-12-23. **Stage 3b complete (Phases 0–16D integrated in paper
 
 - **Deferred to Stage 3b / 4:** Broadcast CV / raw video pipeline, MP4 encoding (`ffmpeg` absent), persistent derived caches, cross-league expansion beyond A-League, shared BHITK/BroadTrack homography drift, and PyTorch sequence architectures (e.g., Set Transformer / GRU) if multi-second `> 1.5 s` gaps justify installing PyTorch.
 - **Open literature items:** Complete `[PENDING EXTERNAL VERIFICATION]` checks listed in [`docs/literature_review.md`](docs/literature_review.md) before camera-ready submission.
-- **Immediate next step:** Commit the Stage 3b paper-draft update, then test the validated Phase 16B–16D pipeline on a second broadcast clip containing **camera cuts/replays** and **longer multi-minute homography re-anchoring**.
+- **Immediate next step:** Drop a second real broadcast clip (with camera cuts/replays) at `data/raw/video/sample_clip_2.mp4` (gitignored), then run `scripts/run_phase16e_stress_test.py` and `scripts/plot_phase16e_figure.py`.

@@ -364,3 +364,24 @@ Objective: integrate the complete Phase 16A–16D broadcast CV pipeline, provena
 - Updated `docs/paper_draft.md` header (`Phases 0–16D`, `13` verified figures `fig1–fig13`), added **Section `4.9`** covering Phases `16A` (`BroadcastCVExtras`, `HomographyQualityFlag`), `16B` (`sample_clip.mp4`, `H₀=0.365 m`, PyrLK `0.71 cm` frame-to-frame, HSV `S` clustering, `fig11`), `16C` (`team_white`/`team_lime` metrics, zero-shot `dM_min=3.21/3.12`, unguarded dead-ID fills `83.9%` / `100%`, `trk_16` `4.0 s` mask, `fig12`), and `16D` (full before-vs-after table, `fig13`), plus explicit real-CV caveats.
 - Extended **Section `9` Reproducibility Table** to `Phases 3–16D` (`16A–16D` rows with commands, runtimes, JSONs, and `fig11–fig13`).
 - Updated `PROJECT_STATUS.md`. No commits, pushes, or raw data mutations performed.
+
+## 2026-12-23 — Phase 16E: synthetic camera-cut, replay rejection & re-anchoring stress test
+
+Objective: validate `detect_shot_boundaries`, tactical-view rejection, per-shot homography re-anchoring, cut-bounded Hungarian stitching, dead-ID guard, and 2×2 tiled ball detection on a clearly labeled **synthetic** cut/replay stress test built from `sample_clip.mp4` (since real `data/raw/video/sample_clip_2.mp4` is not present; `sample_clip.mp4`, `sample_clip.json`, and `sample_clip_v2.json` left untouched).
+
+- Added pure-NumPy `detect_shot_boundaries` (`ShotBoundaryResult`) and optional `shot_ids` cut-gating inside `stitch_tracklets` in `src/tactiq/loading/cv_postprocess.py` (exported in `src/tactiq/loading/__init__.py`), plus `test_shot_boundary_detection_and_cut_aware_stitching` in `tests/test_broadcast_cv.py`.
+- Created `scripts/build_phase16e_synthetic_clip.py` → gitignored `data/derived/cv_clips/sample_clip_2_synthetic.mp4` (`37.13 MiB`, `600` frames, `24.0 s`) + `data/derived/cv_clips/sample_clip_2_synthetic_gt.json`: `3` tactical segments (`0–149`, `225–374`, `450–599`; `450` fr) and `2` synthetic non-tactical segments (`150–224` 4× warm-graded close-up + banner; `375–449` dark blurred replay block; `150` fr), ground-truth cuts `[150, 225, 375, 450]`.
+- Extended `scripts/run_phase16e_stress_test.py` with optional `--gt-json` evaluation and explicit cross-cut slot auditing; executed (`77.13 s` on MPS) → `data/derived/cv_clips/sample_clip_2.json`, `reports/phase16e_cv_audit.json`, `reports/phase16e_cv_downstream.json`:
+  - Cut detection (exact & `±2` fr): `[150, 225, 375, 450]` vs. GT `[150, 225, 375, 450]` (`P/R/F1 = 1.00 / 1.00 / 1.00`); tactical classification `Acc = 1.000` (`TP=450, TN=150, FP=0, FN=0`).
+  - Cut-bounded stitching: `146 → 131` slots (`15` merges, `0` overlaps), `0` slots spanning detected cuts, `0` slots spanning GT cuts. Dead-ID guard reverted `2,994` trailing `const_vel` fills and kept `362` internal fills.
+  - Per-shot homography: re-anchored at `[0, 279, 532]`; generic Hough `_auto_anchor_homography` honestly left `54` (`225–278`) and `82` (`450–531`) tactical frames flagged `NO_HOMOGRAPHY` (`286/600` total; `314/600 = 52.3%` valid, PyrLK `reproj_error_m med = 0.0202 m`, `p95 = 0.0383 m`, `px med = 0.210`).
+  - Ball `OBSERVED = 39.5%` (`237/600`; `BALL_UNRESOLVED = 363`), `TEAM_UNRESOLVED = 449`. `zeroshot_shape_only = {}` because `def_line_back4_mean` requires inferred attack direction (kept unknown under DEC-008 on short clips).
+- Updated and ran `scripts/plot_phase16e_figure.py` → `reports/figures/phase16/fig14_phase16e_cut_stress_test.png` (`368.0 KiB`, `300 dpi`); visually inspected and moved titles left / legends right with gray awaiting-`H₀` bands so zero labels overlap.
+- Caveat: synthetic spliced cuts from a single clip test abrupt histogram/luma cuts and replay rejection cleanly, but do not substitute for a real multi-camera broadcast match (gradual dissolves, crowd shots, varied lighting, or learned keypoint `H₀`). No commits, pushes, or raw data mutations performed.
+
+## 2026-12-23 — Stage 3c paper draft wrap-up: Phase 16E (`Section 4.9` & `Section 9`)
+
+Objective: wrap up Stage 3 (`Phases 16A–16E`) in `docs/paper_draft.md` without modifying any Phase 2–16E JSON/PNG outputs or `data/raw/`.
+
+- Updated `docs/paper_draft.md` header (`Phases 0–16E`, `14` verified 300-dpi figures `fig1–fig14`), added Phase 16E synthetic cut/replay stress-test subsection and `fig14` link to Section `4.9` (with exact metrics and scope caveats: single-clip synthetic splice, `zeroshot_shape_only = {}`), and added the Phase 16E row to Section `9` (`Phases 3–16E`).
+- Updated `PROJECT_STATUS.md`. No commits, pushes, or raw data mutations performed.
