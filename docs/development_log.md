@@ -293,3 +293,27 @@ Objective: tighten `docs/paper_draft.md` into a cohesive submission-ready manusc
 - Streamlined Section 4 narrative order (`4.1` controlled Metrica `fig1–fig3` → `4.2` Hungarian roles `fig4` → `4.3` 5-seed CIs → `4.4` real camera-polygon replay `fig5` → `4.5` imputation vs. provenance `fig6` → `4.6` native phases & 20-match CIs `fig7`, `fig9` → `4.7` AR(1) noise & init variance `fig8`), preserving every verified table and number verbatim.
 - Cleaned stale text in Sections 6–9 (`3.34×` / `2.60 ± 0.32×`, `[PENDING EXTERNAL VERIFICATION]`, concise **Conclusion & Future Work** targeting `> 1.5 s` temporal modeling headroom + Stage 3 broadcast CV, and Section 9 header `Phases 3–13`).
 - Updated `docs/literature_review.md` (`Post-Stage 2`, `23` matches, `3.34×` / `2.60 ± 0.32×`, `20/20` `const_vel`; all `7` verified citations intact), `README.md`, and `PROJECT_STATUS.md` (`Ready for Stage 2 Commit`). No commits, pushes, deep learning, or raw data mutations performed.
+
+## 2026-12-23 — Phase 15: targeted `> 1.5 s` masked temporal model & provenance audit
+
+Objective: test whether a lightweight, reproducible masked temporal model recovers tactical fidelity on multi-second (`1.5 < h ≤ 15.0 s`) camera exits where bounded `const_vel (1.5 s)` stops extrapolating, while strictly preserving `DEC-008` `EstimateSource` provenance and uncertainty monitoring.
+
+- Environment check: `torch` not installed in `.venv` (`numpy 2.5.5`, `scipy 1.18.1`, `sklearn 1.10.0`, `pandas 3.1.2`, `matplotlib 3.11.2`) — implemented a clean, zero-dependency pure NumPy heteroscedastic tanh MLP (`30-D → 64 → 64 → 4`, Adam + cosine LR + early stopping + lateral reflection aug + val variance calibration).
+- Created `src/tactiq/imputation/temporal_model.py` (exported from `src/tactiq/imputation/__init__.py`) and `tests/test_temporal_model.py` (analytical gradient finite-diff check, deterministic training, non-mutation of `OBSERVED`, `EXTRAPOLATED` vs `MODEL_ESTIMATED` separation, `CONFIRMED_INACTIVE` guard — caught and fixed a `base_result` leak onto inactive slots during testing).
+- Created `scripts/run_phase15_temporal_eval.py` → `reports/phase15_temporal_eval.json` (`183.6 s`, deterministic `14/3/3` SkillCorner match split, `X_train=(70000, 30)`, `X_val=(12000, 30)`, trained in `5.8 s`, best epoch `41/45`, `val_nll=3.460`, `cal_scale=1.033`). Also removed an unused `sigma_mean_parts` line that triggered a harmless `invalid value in divide` warning.
+- Created `scripts/plot_phase15_figure.py` → `reports/figures/phase15/fig10_temporal_model_vs_const_vel.png` (`496.7 KiB`, 300 dpi, 4-panel Okabe-Ito). Visual inspection caught Panel C legend overlapping the summary box — moved box to `y=0.56`, raised `ylim=24.5`, adjusted `top=0.865`, regenerated, and re-verified zero overlap.
+- Key verified findings:
+  - Held-out `OBSERVED`-only test (`n=12,000`): RMSE `6.73 m` (`MAE=5.10 m`) vs zero-anchor `15.87 m`; Pearson `r=0.607`, Spearman `ρ=0.673`; `cov68: 0.699 → 0.720`, `cov90: 0.881 → 0.894`.
+  - Zero-shot `10 Hz → 25 Hz` Metrica G3 optical GT: `edge_18m` RMSE `7.25 m` (`r=0.574`), `camera_polygon` RMSE `8.14 m` (`r=0.637`).
+  - `> 1.5 s` frames (`unimputed → const_vel → const_vel+MLP`): SC 3-test `KM ARI` `0.313 → 0.371 → 0.661` (`shape 0.262 → 0.339 → 0.709`), flips `40.1 → 36.3 → 11.3%`; G3 `camera_polygon` `KM ARI` `0.142 → 0.199 → 0.444` (`shape 0.091 → 0.160 → 0.492`), flips `50.4 → 43.4 → 15.0%`, `dy_world` `+3.68 → +3.05 → +0.76 m`; G3 `edge_18m` `KM ARI` `0.249 → 0.293 → 0.388`, flips `42.4 → 39.7 → 21.8%`.
+  - Provenance monitoring: naive `AUC_post` drops as `79.2–88.0%` of cells are filled, while calibrated `AUC_σ` (`miss + σ/10`) restores/exceeds `const_vel` on `gt_1p5s_frames` (SC `0.680 / 0.714`, G3 `camera_polygon` `0.689 / 0.671`).
+- Updated `PROJECT_STATUS.md`. No commits, pushes, broadcast CV, or raw data mutations performed.
+
+## 2026-12-23 — Phase 15.5: linear damped-velocity + `Δc_{0,t}` ablation & paper draft integration
+
+Objective: isolate how much of Phase 15's `> 1.5 s` recovery comes from collective team translation (`Δc_{0,t}`) vs. learned MLP nonlinearity, and integrate Section `4.8` (`fig10`) into `docs/paper_draft.md`.
+
+- Created `scripts/run_phase15_5_linear_ablation.py` → `reports/phase15_5_linear_ablation.json` (`170.3 s`, exact Phase 15 `14/3/3` split & Metrica G3 alignment verified `< 1e-9`).
+- Key RMSE decomposition (`OBSERVED`-only `n=12,000`, `1.5–15.0 s`): `zero_anchor 15.87 m`, `damped_vel_only 14.37 m` (`16.3%`), `delta_c_only 8.22 m` (`83.8%`), `linear_damped + Δc_{0,t} 9.41 m` (`70.7%` — worse than `delta_c_only` due to double-counting collective team motion), `const_vel + MLP 6.73 m`.
+- Downstream `gt_1p5s_frames`: `linear_damped + Δc_{0,t}` captures `67.6%` (SC `KM ARI`), `91.8%` (G3 `camera_polygon`, `dy_world=+0.55 m`), and `41.1%` (G3 `edge_18m`) of the `const_vel → MLP` jump, while MLP clearly leads on RMSE (`6.73` vs `9.41 m`), `GMM ARI` (`+0.051` to `+0.116`), heteroscedastic uncertainty correlation (`ρ=0.673` vs `0.457`), and `AUC_σ` (`+0.046` to `+0.102`).
+- Updated `docs/paper_draft.md` (status `Phases 0–15.5`, Section `4.8`, `fig10` link, Section `9` `Phases 3–15.5`) and `PROJECT_STATUS.md`. No commits, pushes, broadcast CV, or raw data mutations performed.

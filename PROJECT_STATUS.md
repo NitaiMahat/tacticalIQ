@@ -1,6 +1,32 @@
 # Project status
 
-Last updated 2026-12-23. **Phases 0–14 complete — Ready for Stage 2 Commit** (`23` matches: `3` Metrica + `20/20` SkillCorner, `9` 300-dpi figures `fig1–fig9`, polished manuscript in [`docs/paper_draft.md`](docs/paper_draft.md)).
+Last updated 2026-12-23. **Phase 15.5 complete** — Linear damped-velocity + `Δc_{0,t}` ablation saved ([`reports/phase15_5_linear_ablation.json`](reports/phase15_5_linear_ablation.json)) and Section `4.8` + `fig10` integrated into [`docs/paper_draft.md`](docs/paper_draft.md) (`10` verified figures `fig1–fig10`).
+
+## Completed (Phase 15.5)
+
+- Created [`scripts/run_phase15_5_linear_ablation.py`](scripts/run_phase15_5_linear_ablation.py) → [`reports/phase15_5_linear_ablation.json`](reports/phase15_5_linear_ablation.json) (`170.3 s`, exact Phase 15 `14/3/3` split and Metrica G3 alignment verified to `< 1e-9`).
+- **RMSE decomposition (`OBSERVED`-only `n = 12,000`, `1.5–15.0 s`):** `zero_anchor` `15.87 m` → `damped_vel_only` `14.37 m` (`16.3%`) → **`delta_c_only` `8.22 m` (`83.8%`!)** → `linear_damped + Δc_{0,t}` `9.41 m` (`70.7%`, *double-counts collective team motion!*) → **`const_vel + MLP` `6.73 m`**.
+- **Downstream `gt_1p5s_frames` split (collective translation vs. MLP nonlinearity):**
+  - SkillCorner 3-test (`full_raw` `KM ARI`): `0.313 → 0.371 → 0.567 (67.6% of gain) → 0.661` (`GMM`: `0.444 → 0.560`, `AUC_σ`: `0.634 → 0.680`).
+  - G3 `camera_polygon` (`optical GT`): `0.142 → 0.199 → 0.424 (91.8% of gain) → 0.444` (`shape`: `0.497` vs `0.492`; `dy_world`: `+0.55 m` vs `+0.76 m`; `AUC_σ`: `0.635 → 0.689`).
+  - G3 `edge_18m` (`optical GT`): `0.249 → 0.293 → 0.332 (41.1% of gain) → 0.388` (`GMM`: `0.256 → 0.342`, `AUC_σ`: `0.672 → 0.774`).
+- **Uncertainty calibration:** MLP heteroscedastic `σ` (`r=0.607`, `ρ=0.673`) substantially outperforms horizon-only `sqrt(h)` (`r=0.431`, `ρ=0.457`).
+- Integrated **Section `4.8`** (both Phase 15 & Phase 15.5 tables, `fig10` link, double-counting insight) and updated Section `9` (`Phases 3–15.5`) in [`docs/paper_draft.md`](docs/paper_draft.md).
+
+## Completed (Phase 15)
+
+- Implemented [`src/tactiq/imputation/temporal_model.py`](src/tactiq/imputation/temporal_model.py) (exported from `src/tactiq/imputation/__init__.py`) — pure NumPy heteroscedastic tanh MLP (`30-D → 64 → 64 → 4`, Adam + cosine LR + early stopping + lateral reflection augmentation + post-hoc validation variance calibration; `torch` absent in `.venv`). Uses strictly `OBSERVED` frames and **paired common-observed teammate/ball deltas (`S_{0,t}`)** immune to camera-pan composition shift; tags `> 1.5 s` fills strictly `EstimateSource.MODEL_ESTIMATED`, preserves `≤ 1.5 s` `const_vel` as `EXTRAPOLATED`, leaves `OBSERVED` untouched (`NONE`), and guards `CONFIRMED_INACTIVE` slots.
+- Added [`tests/test_temporal_model.py`](tests/test_temporal_model.py) verifying analytical backprop gradients vs. finite differences, deterministic training, non-mutation of `OBSERVED`, `EXTRAPOLATED` vs. `MODEL_ESTIMATED` separation, `CONFIRMED_INACTIVE` guard, and read-only output flags.
+- Created [`scripts/run_phase15_temporal_eval.py`](scripts/run_phase15_temporal_eval.py) → [`reports/phase15_temporal_eval.json`](reports/phase15_temporal_eval.json) (`183.6 s`, `seed=42`, deterministic `14/3/3` SkillCorner match split; `X_train=(70000, 30)`, `X_val=(12000, 30)`, best epoch `41/45`, `val_nll=3.460`, `cal_scale=1.033`).
+- Created [`scripts/plot_phase15_figure.py`](scripts/plot_phase15_figure.py) → [`reports/figures/phase15/fig10_temporal_model_vs_const_vel.png`](reports/figures/phase15/fig10_temporal_model_vs_const_vel.png) (`496.7 KiB`, 300 dpi, 4-panel Okabe-Ito, visually inspected — zero overlap).
+- **Verified key findings (`h ∈ (1.5, 15.0] s`):**
+  - Held-out `OBSERVED`-only test (`n = 12,000`): RMSE **`6.73 m`** (`MAE = 5.10 m`) vs. zero-anchor hold **`15.87 m`**; Pearson **`r = 0.607`**, Spearman **`ρ = 0.673`**; `cov68: 0.699 → 0.720`, `cov90: 0.881 → 0.894`.
+  - Zero-shot `10 Hz → 25 Hz` Metrica G3 optical ground truth: `edge_18m` RMSE **`7.25 m`** (`r = 0.574`), `camera_polygon` RMSE **`8.14 m`** (`r = 0.637`).
+  - `> 1.5 s` frames (`full_raw` / `shape_only` `KM ARI`, role flips, `‖Δc‖₂` mean):
+    - SkillCorner 3-test (`vs EXTRAPOLATED`): `KM ARI` `0.313 → 0.371 → 0.661` (`shape`: `0.262 → 0.339 → 0.709`), flips `40.1 → 36.3 → 11.3%`, `‖Δc‖₂` `7.15 → 6.37 → 1.92 m`.
+    - G3 `camera_polygon` (`vs optical GT`): `KM ARI` `0.142 → 0.199 → 0.444` (`shape`: `0.091 → 0.160 → 0.492`), flips `50.4 → 43.4 → 15.0%`, `‖Δc‖₂` `10.15 → 8.52 → 2.67 m`, hidden **`dy_world`: `+3.68 → +3.05 → +0.76 m`** (`-79%`).
+    - G3 `edge_18m` (`vs optical GT`): `KM ARI` `0.249 → 0.293 → 0.388` (`shape`: `0.228 → 0.272 → 0.397`), flips `42.4 → 39.7 → 21.8%`, `‖Δc‖₂` `6.04 → 5.53 → 2.79 m`.
+  - **Provenance monitoring:** Filling `79.2%–88.0%` drops naive `AUC_post` (e.g., SC `overall` `0.813 → 0.673`), while combining residual missingness with calibrated `σ` (`AUC_σ = miss + σ/10`) recovers and exceeds `const_vel` on `gt_1p5s_frames` (SC `0.680 / 0.714`, G3 `camera_polygon` `0.689 / 0.671`).
 
 ## Completed (Phase 14)
 
@@ -243,6 +269,6 @@ Last updated 2026-12-23. **Phases 0–14 complete — Ready for Stage 2 Commit**
 
 ## Remaining Gaps & Next Tasks
 
-- **Deferred to Stage 3:** MP4 encoding (`ffmpeg` absent), persistent derived caches, cross-league expansion beyond A-League, shared BHITK/BroadTrack homography drift, conformal/density-ratio shift detectors, masked temporal neural imputation **only** on `> 1.5 s` headroom left by `const_vel`, and broadcast CV pipeline.
+- **Deferred to Stage 3b / 4:** Broadcast CV / raw video pipeline, MP4 encoding (`ffmpeg` absent), persistent derived caches, cross-league expansion beyond A-League, shared BHITK/BroadTrack homography drift, and PyTorch sequence architectures (e.g., Set Transformer / GRU) if multi-second `> 1.5 s` gaps justify installing PyTorch.
 - **Open literature items:** Complete `[PENDING EXTERNAL VERIFICATION]` checks listed in [`docs/literature_review.md`](docs/literature_review.md) before camera-ready submission.
-- **Immediate next step:** User commits Phases 13 + 14 together (`Stage 2` release); raw data remains strictly gitignored.
+- **Immediate next step:** User commits Phases 15 + 15.5; next logical experiment is either a clean `delta_c_only` / residual-velocity ridge baseline or moving into broadcast CV / Stage 3b.

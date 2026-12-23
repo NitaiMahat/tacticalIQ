@@ -1,6 +1,6 @@
 # Uncertainty-Aware Tactical Pattern Discovery Under Partial Observability: A Provenance-Preserving Benchmark on Football Tracking Data
 
-> **Status:** **Phases 0–14 (Stage 2 Release Ready)** — `23` matches across `3` schemas (`3` Metrica Sports `25 Hz` CSV/EPTS matches + all `20/20` MIT-licensed SkillCorner Open Data `10 Hz` A-League broadcast matches), `9` verified 300-dpi figures (`fig1–fig9`), and `7` web-verified primary citations ([`docs/literature_review.md`](literature_review.md)). All metrics below come directly from verified repository outputs.
+> **Status:** **Phases 0–15.5 (Stage 3a Temporal Imputation & Linear Ablation Complete)** — `23` matches across `3` schemas (`3` Metrica Sports `25 Hz` CSV/EPTS matches + all `20/20` MIT-licensed SkillCorner Open Data `10 Hz` A-League broadcast matches), `10` verified 300-dpi figures (`fig1–fig10`), and `7` web-verified primary citations ([`docs/literature_review.md`](literature_review.md)). All metrics below come directly from verified repository outputs.
 
 ## Abstract
 
@@ -384,6 +384,43 @@ Temporal correlation substantially dampens finite-difference amplification (cons
 
 The `edge_22m < rand_30` `KM ARI` gap holds on **`5/5`** initialization seeds for both variants with negligible init variance (`SD ≤ 0.002`). `shape_only` GMM exhibits notable EM initialization sensitivity (`clean sil SD = 0.039`, `edge_22m SD = 0.046`, `4/5` edge<rand), while `full_raw` GMM reproduces the `edge_22m` nuance consistently (`0/5` edge<rand; collapses at `edge_18m` to `0.061`).
 
+### 4.8 Targeted `> 1.5 s` masked temporal modeling & linear ablation (`fig10`)
+
+Sources: [`src/tactiq/imputation/temporal_model.py`](../src/tactiq/imputation/temporal_model.py), [`reports/phase15_temporal_eval.json`](../reports/phase15_temporal_eval.json), [`reports/phase15_5_linear_ablation.json`](../reports/phase15_5_linear_ablation.json), and [`fig10_temporal_model_vs_const_vel.png`](../reports/figures/phase15/fig10_temporal_model_vs_const_vel.png).
+
+Bounded `const_vel (1.5 s)` leaves multi-second (`> 1.5 s`) camera exits untouched (`~82%` of native SkillCorner gaps). Using a strictly leak-free deterministic **`14 / 3 / 3` match-level SkillCorner split** (`seed=42`, zero `EXTRAPOLATED` inputs), we trained a lightweight **pure NumPy heteroscedastic masked temporal MLP** (`30-D → 64 → 64 → 4`, tanh, Adam + cosine LR + early stopping + lateral reflection augmentation; `X_train=(70,000, 30)`, `X_val=(12,000, 30)`, best epoch `41/45`, `val_nll=3.460`, `cal_scale=1.033`) predicting oriented player displacement `(μ_dx, μ_dy)` and predictive uncertainty `(σ_x, σ_y)` strictly for `1.5 < h ≤ 15.0 s`. Crucially, collective context uses **paired common-observed teammates (`S_{0,t}`)** observed at both anchor `t_0` and target `t` to eliminate camera-pan composition shifts. Every `≤ 1.5 s` `const_vel` cell retains `EstimateSource.EXTRAPOLATED`, every `> 1.5 s` cell is tagged `EstimateSource.MODEL_ESTIMATED`, `OBSERVED` cells stay `NONE`, and `CONFIRMED_INACTIVE` slots are never filled.
+
+**A. Held-out `OBSERVED`-only RMSE decomposition (`3` test matches, `n = 12,000`, `1.5–15.0 s`):**
+
+| Model / Ablation | Overall RMSE (m) | `1.5–3.0 s` | `3.0–6.0 s` | `6.0–15.0 s` | Share of MLP Gain |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `zero_anchor` (`Δx = Δy = 0`) | `15.87` | `6.06` | `11.10` | `19.65` | `0.0%` |
+| `damped_vel_only` (`τ(1-e^{-h/τ})v_0`, `τ=2.5 s`) | `14.37` | `3.37` | `8.54` | `18.34` | `16.3%` |
+| `delta_c_only` (`Δc_{0,t}` common teammates) | **`8.22`** | `3.83` | `6.53` | `9.88` | **`83.8%`** |
+| `linear_damped + Δc_{0,t}` (naive sum) | `9.41` | `4.43` | `7.68` | `11.25` | `70.7%` |
+| **`const_vel + MLP`** (`30-D` heteroscedastic) | **`6.73`** | **`2.09`** | **`4.68`** | **`8.40`** | **`100.0%`** |
+
+Two sharp mechanistic findings emerge: (1) **naive `linear_damped + Δc_{0,t}` (`9.41 m`) underperforms `delta_c_only` (`8.22 m`) at every horizon** because a player's exit velocity `v_0` correlates positively with collective team movement `Δc_{0,t}`, so summing them **double-counts team translation**; and (2) **paired `Δc_{0,t}` drives `83.8%` of total RMSE reduction** (`15.87 → 8.22 m`), while the MLP removes an additional `1.49 m` over `delta_c_only` (`2.68 m` over `linear_damped + Δc_{0,t}`, `-45%` at `1.5–3.0 s`) by learning relative velocity residuals and ball/position interactions. The MLP's heteroscedastic uncertainty also tracks error far better than horizon-only `sqrt(h)` scaling (`c_val=3.471`): **`r = 0.607`, `ρ = 0.673`** (`cov68: 0.699→0.720`, `cov90: 0.881→0.894`) vs. linear **`r = 0.431`, `ρ = 0.457`** (`cov68 = 0.725`, `cov90 = 0.892`).
+
+**B. Downstream tactical & provenance comparison (`scope = gt_1p5s_frames`, Phase 15 + 15.5):**
+
+| Testbed | Method | Fill % | `KM ARI` (`full / shape`) | `GMM ARI` (`full / shape`) | `\|\|Δc\|\|₂` / `p95` (m) | `dy_world` (m) | Flip % | `AUC_post / raw / σ` (`full`) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| SkillCorner `3` held-out *(vs. `EXTRAPOLATED`)* | `unimputed` | `0.0` | `0.313 / 0.262` | `0.214 / 0.127` | `7.15 / 16.01` | `+0.04` | `40.13` | `0.652 / 0.652 / n/a` |
+| SkillCorner `3` held-out | `const_vel (1.5 s)` | `17.8` | `0.371 / 0.339` | `0.241 / 0.147` | `6.37 / 14.89` | `+0.16` | `36.33` | `0.664 / 0.641 / n/a` |
+| SkillCorner `3` held-out | `linear_damped + Δc` | `79.2` | `0.567 / 0.621` | `0.444 / 0.312` | `2.71 / 8.25` | `+0.01` | `14.86` | `0.552 / 0.613 / 0.634` |
+| SkillCorner `3` held-out | **`const_vel + MLP`** | **`79.2`** | **`0.661 / 0.709`** | **`0.560 / 0.422`** | **`1.92 / 6.49`** | `+0.10` | **`11.33`** | `0.600 / 0.604` / **`0.680`** |
+| Metrica G3 `camera_polygon` *(optical GT)* | `unimputed` | `0.0` | `0.142 / 0.091` | `0.119 / 0.096` | `10.15 / 21.01` | `+3.68` | `50.38` | `0.662 / 0.662 / n/a` |
+| Metrica G3 `camera_polygon` | `const_vel (1.5 s)` | `24.4` | `0.199 / 0.160` | `0.146 / 0.128` | `8.52 / 18.97` | `+3.05` | `43.42` | `0.674 / 0.635 / n/a` |
+| Metrica G3 `camera_polygon` | `linear_damped + Δc` | `88.0` | `0.424` / **`0.497`** | `0.336 / 0.327` | `3.00 / 8.52` | **`+0.55`** | `16.92` | `0.598 / 0.610 / 0.635` |
+| Metrica G3 `camera_polygon` | **`const_vel + MLP`** | **`88.0`** | **`0.444`** / `0.492` | **`0.387 / 0.351`** | **`2.67 / 8.08`** | `+0.76` | **`15.01`** | `0.630 / 0.627` / **`0.689`** |
+| Metrica G3 `edge_18m` *(optical GT)* | `unimputed` | `0.0` | `0.249 / 0.228` | `0.039 / 0.148` | `6.04 / 12.85` | `+0.27` | `42.43` | `0.764 / 0.764 / n/a` |
+| Metrica G3 `edge_18m` | `const_vel (1.5 s)` | `10.1` | `0.293 / 0.272` | `0.073 / 0.150` | `5.53 / 12.42` | `+0.26` | `39.71` | `0.777 / 0.758 / n/a` |
+| Metrica G3 `edge_18m` | `linear_damped + Δc` | `60.1` | `0.332 / 0.339` | `0.256 / 0.139` | `3.33 / 8.38` | `+0.25` | `22.29` | `0.672 / 0.655 / 0.672` |
+| Metrica G3 `edge_18m` | **`const_vel + MLP`** | **`60.1`** | **`0.388 / 0.397`** | **`0.342 / 0.165`** | **`2.79 / 7.41`** | `+0.23` | **`21.82`** | `0.763 / 0.715` / **`0.774`** |
+
+**Collective translation vs. MLP nonlinearity:** Zero-parameter `linear_damped + Δc_{0,t}` captures **`67.6%`** of the `const_vel → MLP` `full_raw` `KM ARI` gain on SkillCorner (`0.371 → 0.567` vs. `0.661`), **`91.8%`** on zero-shot Metrica G3 `camera_polygon` (`0.199 → 0.424` vs. `0.444`, virtually tying on `shape_only` and cutting `dy_world` to `+0.55 m` vs. `+0.76 m`), and **`41.1%`** on `edge_18m` (`0.293 → 0.332` vs. `0.388`). The learned MLP delivers its clearest real advantages in three areas: (i) **pointwise accuracy without double-counting** (`6.73` vs. `9.41 m` on SkillCorner `OBSERVED`, `7.25` vs. `10.17 m` on G3 `edge_18m`, `8.14` vs. `9.85 m` on G3 `camera_polygon`), (ii) **tighter `GMM ARI` and wide-edge recovery** (`+0.116` SC, `+0.086` `edge_18m`, `+0.051` `camera_polygon`), and (iii) **state-aware uncertainty monitoring (`AUC_σ = miss + σ/10`)**, improving over `linear_damped + Δc_{0,t}` by `+0.046` (SC), `+0.054` (`camera_polygon`), and **`+0.102`** (`edge_18m`) while recovering the naive `AUC_post` drop caused by filling `60–88%` of missing cells.
+
 ## 5. Consolidated Findings Matrix
 
 | Core Claim | Exact Verified Metric | Dataset / Split | Figure |
@@ -428,7 +465,7 @@ Across `23` verified matches spanning `3` tracking schemas, we demonstrate that 
 2. **Shared homography drift & conformal monitoring:** Replace isotropic AR(1) jitter with shared camera-homography covariance parameterized from BHITK/BroadTrack-style estimators, and test conformal/density-ratio shift detectors alongside `H`, `dM_min`, and `missing_count`.
 3. **Cross-league & broadcast CV expansion:** Complete the remaining `[PENDING EXTERNAL VERIFICATION]` citations in [`docs/literature_review.md`](literature_review.md), validate across additional competitions beyond the A-League, and connect an end-to-end broadcast CV pipeline (Stage 3) directly into the same `DEC-008` tracking contract.
 
-## 9. Reproducibility Table (Phases 3–13)
+## 9. Reproducibility Table (Phases 3–15.5)
 
 All commands run from the repository root using `.venv/bin/python`. Every figure and JSON path listed below was verified non-empty on disk (`2026-12-23`).
 
@@ -445,3 +482,5 @@ All commands run from the repository root using `.venv/bin/python`. Every figure
 | 10 / 10.5 | `.venv/bin/python scripts/run_phase10_skillcorner_phases.py` + `plot_phase10_figure.py` | `42` | `65.23` | [`phase10_skillcorner_phases.json`](../reports/phase10_skillcorner_phases.json) | `fig7` |
 | 11 | `.venv/bin/python scripts/run_phase11_robustness_bundle.py` + `plot_phase11_figure.py` | noise `[42–44]`, init `[42–46]` | `140.80` | [`phase11_robustness_bundle.json`](../reports/phase11_robustness_bundle.json) | `fig8` |
 | 13 | `.venv/bin/python scripts/run_phase13_skillcorner_20m.py` + `plot_phase13_figure.py` | `42` | `107.00` | [`phase13_skillcorner_20m.json`](../reports/phase13_skillcorner_20m.json) | `fig9` |
+| 15 | `.venv/bin/python scripts/run_phase15_temporal_eval.py` + `plot_phase15_figure.py` | `42` | `183.60` | [`phase15_temporal_eval.json`](../reports/phase15_temporal_eval.json) | `fig10` |
+| 15.5 | `PYTHONPATH=. .venv/bin/python scripts/run_phase15_5_linear_ablation.py` | `42` | `170.30` | [`phase15_5_linear_ablation.json`](../reports/phase15_5_linear_ablation.json) | — |
