@@ -1,6 +1,6 @@
 # Uncertainty-Aware Tactical Pattern Discovery Under Partial Observability: A Classical Baseline Study on Football Tracking Data
 
-> **Status:** Early research draft skeleton (Phases 0–8.6 complete across 3 Metrica Sports matches + 3 MIT-licensed SkillCorner Open Data broadcast matches). Primary-literature review and multi-competition validation remain open. All numbers below come directly from verified repository outputs.
+> **Status:** Early research draft skeleton (Phases 0–10.5 complete across 3 Metrica Sports matches + 3 MIT-licensed SkillCorner Open Data broadcast matches). Primary-literature review and multi-competition validation remain open. All numbers below come directly from verified repository outputs.
 
 ## Abstract
 
@@ -212,6 +212,96 @@ We fetched 3 `10 Hz` broadcast-tracking matches (`1996435`: `105×68 m`, `201521
 - **Real trapezoids confirm `H4` and `H6`:** On `KM ARI`, real broadcast polygons (`0.226` / `0.173`) land near worst-case symmetric edge (`0.209` / `0.183`) and far below matched random (`0.380` / `0.370`). GMM entropy *drops* (`dH = -0.063` / `-0.138`) with weak/inverted `AUROC(H)` (`0.569` / `0.477`), whereas `dM_min` (`0.698` / `0.667`) and `missing_count` (`0.748` / `0.710`) maintain separation.
 - **Period 2 `dy_world` vs. oriented `dy` insight:** Because the near sideline (`y < 0`) loses `52.02%` of players vs. `32.92%` far (`y ≥ 0`), the true centroid drifts sharply away from the camera (**`dy_world = +3.26 ± 0.10 m`**). Attacking-direction normalization rotates Period 2 `-x` teams by `180°`, hiding this systematic camera bias in oriented `dy` (`-0.04 ± 0.05 m`) even while `||Δc||₂` p95 spikes to **`20.80 ± 0.17 m`** (`1.87×` random, `1.39×` symmetric edge).
 - **Methodological caveat (panning anticipation):** Uncoupled cross-match polygon replay produces higher dropout (`42.45%`) than SkillCorner's native camera-present rate (`25.13%–38.69%`), because random pairing omits human/operator framing anticipation (and `32%` missing-ball frames in `G3` fall back to team centroid `x`).
+
+### 4.8 Non-destructive missing-position imputation baselines (Phases 9–9.5)
+
+Sources: [`src/tactiq/imputation/baselines.py`](../src/tactiq/imputation/baselines.py), [`reports/phase9_imputation_eval.json`](../reports/phase9_imputation_eval.json), and [`fig6_imputation_recovery_vs_provenance.png`](../reports/figures/phase9/fig6_imputation_recovery_vs_provenance.png).
+
+We implemented three transparent, read-only reconstruction baselines that leave every `OBSERVED` coordinate untouched and record explicit `EstimateSource` provenance tags: `temporal_linear_interpolation` (internal same-period gaps `≤ 2.0 s`, `INTERPOLATED`), `constant_velocity_extrapolation` (forward same-period gaps `≤ 1.5 s`, velocity baseline `≤ 0.5 s`, `EXTRAPOLATED`), and `role_template_fallback` (frozen `G1+G2` 10-role Hungarian offsets around the observed centroid `c_obs`, `MODEL_ESTIMATED`). Evaluated on full continuous `25 Hz` Metrica `G3` EPTS (`seed=42`) across `rand_20` (short ~`0.05 s` optical flickers), `edge_18m` (multi-second wide excursions), and a contiguous `10 Hz` SkillCorner `camera_polygon` panning sequence (`2.5`-frame step). `AUC_post` measures `AUROC(missing_count)` after imputation hides missingness; `AUC_raw` retains `EstimateSource` provenance. *(Caveat: `role_template_fallback` uses an oracle clean-reference eligibility mask to avoid guessing bench players — an optimistic upper bound for template filling.)*
+
+**`rand_20` (full-match drop `20.00%`; short ~`0.05 s` i.i.d. flickers):**
+
+| Method | Fill % | `KM ARI` (`full / shape`) | `GMM ARI` (`full / shape`) | `dM_min` (`full / shape`) | `AUC_post / raw` (`full`) | `\|\|Δc\|\|₂` / `p95` (m) | `dy_world` (m) | Flip % |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `unimputed` | `0.0` | `0.615 / 0.610` | `0.392 / 0.374` | `4.12 / 3.94` | `0.734 / 0.734` | `2.61 / 6.45` | `-0.01` | `18.67` |
+| `linear_interp` | `100.0` | **`0.998 / 1.000`** | **`0.999 / 1.000`** | `2.67 / 2.49` | `0.500 / 0.850` | `0.00 / 0.00` | `+0.00` | **`0.00`** |
+| `const_vel` | `100.0` | **`0.997 / 1.000`** | **`0.998 / 1.000`** | `2.67 / 2.49` | `0.500 / 0.559` | `0.00 / 0.00` | `+0.00` | **`0.01`** |
+| `role_template` | `100.0` | **`-0.001`** / `0.608` | `-0.002 / 0.441` | **`83.46`** / `2.37` | `0.500 / 0.508` | `2.52 / 6.61` | `-0.04` | `28.51` |
+
+**`edge_18m` (full-match drop `32.64%`; multi-second wide excursions):**
+
+| Method | Fill % | `KM ARI` (`full / shape`) | `GMM ARI` (`full / shape`) | `dM_min` (`full / shape`) | `AUC_post / raw` (`full`) | `\|\|Δc\|\|₂` / `p95` (m) | `dy_world` (m) | Flip % |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `unimputed` | `0.0` | `0.303 / 0.287` | `0.061 / 0.139` | `5.67 / 5.35` | `0.802 / 0.802` | `5.46 / 12.48` | `+0.26` | `37.91` |
+| `linear_interp` | `0.7` | `0.306 / 0.290` | `0.064 / 0.139` | `5.64 / 5.32` | `0.803 / 0.800` | `5.42 / 12.42` | `+0.26` | `37.76` |
+| `const_vel` | `10.1` | **`0.349 / 0.334`** | `0.109 / 0.144` | `5.17 / 4.86` | **`0.815`** / `0.795` | **`4.97 / 11.87`** | `+0.26` | **`35.03`** |
+| `role_template` | `100.0` | `0.372 / 0.424` | `0.306 / 0.213` | `5.92` / **`1.82`** | **`0.500`** / `0.742` | `5.36 / 12.40` | `+0.22` | **`51.49`** |
+
+**Contiguous `10 Hz` SkillCorner `camera_polygon` (full-match drop `36.82%`):**
+
+| Method | Fill % | `KM ARI` (`full / shape`) | `GMM ARI` (`full / shape`) | `dM_min` (`full / shape`) | `AUC_post / raw` (`full`) | `\|\|Δc\|\|₂` / `p95` (m) | `dy_world` (m) | Flip % |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `unimputed` | `0.0` | `0.254 / 0.199` | `0.208 / 0.168` | `5.41 / 5.30` | `0.749 / 0.749` | `8.32 / 20.12` | `+2.67` | `37.93` |
+| `linear_interp` | `7.8` | `0.283 / 0.229` | `0.220 / 0.187` | `5.22 / 5.11` | `0.761 / 0.748` | `7.81 / 19.51` | `+2.56` | `35.64` |
+| `const_vel` | `25.2` | **`0.357 / 0.315`** | **`0.284 / 0.246`** | `4.76 / 4.62` | **`0.792`** / `0.734` | **`6.52 / 17.66`** | **`+2.11`** | **`29.44`** |
+| `role_template` | `94.9` | **`0.193`** / `0.259` | `0.198 / 0.122` | **`14.43`** / **`2.44`** | **`0.500`** / `0.646` | `8.19 / 20.04` | `+2.59` | **`55.66`** |
+
+**Core `DEC-008` takeaway:** Bounded `constant_velocity_extrapolation` is the clear honest baseline on real broadcast panning — it fills `25.2%` of dropped player-frames, raises `KM ARI` (`+0.103 / +0.116`), cuts role flips (`-8.49 pp`), and preserves uncertainty monitoring (`AUC_post = 0.792` `full_raw`, `0.756` `shape_only`). Conversely, naive `role_template` filling destroys kinematics via teleport spikes (`dM_min = 83.46` on `rand_20`, `14.43` on `camera_polygon`), **artificially suppresses `shape_only` `dM_min` (`5.35 → 1.82` on `edge_18m`, `5.30 → 2.44` on `camera_polygon`)**, blinds `AUC_post` (`0.500`), fails to correct centroid bias, and worsens Hungarian role flips (`+13.6` to `+17.7 pp`). Separating `OBSERVED` from `EstimateSource` is therefore essential before passing imputed tracking to downstream models.
+
+### 4.9 Domain-label validation on native SkillCorner `phases_of_play.csv` (Phases 10–10.5)
+
+Sources: [`reports/phase10_skillcorner_phases.json`](../reports/phase10_skillcorner_phases.json) and [`fig7_phase_missingness_and_const_vel.png`](../reports/figures/phase10/fig7_phase_missingness_and_const_vel.png).
+
+**Schema & evaluation pool:** Each match's `{id}_phases_of_play.csv` (`44` columns; `1996435`: `442` rows, `2015213`: `490`, `2017461`: `433`) contains non-overlapping half-open `[frame_start, frame_end)` intervals pairing 8 in-possession (`TIP`: `build_up`, `create`, `finish`, `direct`, `chaotic`, `set_play`, `transition`, `quick_break`) and 8 out-of-possession (`OTIP`: `high_block`, `medium_block`, `low_block`, `defending_direct`, `chaotic`, `defending_set_play`, `defending_transition`, `defending_quick_break`) phase labels. Evaluating strictly on `camera_present == True` frames at `1 Hz` (`step=10` at `10 Hz`) with exact per-match pitch dimensions (`106×68 m` for `2015213`) yields **`17,134`** finite team-frames (`1996435`: `6,106`, `2015213`: `5,714`, `2017461`: `5,316`). We strictly separate `detected_only` (`TrackingData`), bounded `const_vel` (`max_gap_s=1.5 s`), and SkillCorner's `EXTRAPOLATED` upper-bound reference.
+
+**Zero-shot cluster-to-phase alignment (`G1+G2` Metrica `k=4` → SkillCorner `EXTRAPOLATED` ref):**
+
+| Variant | Target | `n` | Labels | `NMI` (KM / GMM) | `ARI` (KM / GMM) | Purity (KM / GMM) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `full_raw` | `TIP` (8 phases) | `8,567` | `8` | `0.247 / 0.187` | `0.188 / 0.129` | `0.481 / 0.437` |
+| `full_raw` | `OTIP` (8 phases) | `8,567` | `8` | `0.181 / 0.174` | `0.139 / 0.150` | `0.443 / 0.440` |
+| `full_raw` | Combined `TIP+OTIP` | `17,134` | `15` | `0.245 / 0.221` | `0.144 / 0.131` | `0.328 / 0.316` |
+| `full_raw` | **`TIP` vs `OTIP`** | `17,134` | `2` | `0.135 / 0.141` | `0.115 / 0.120` | **`0.707 / 0.692`** |
+| `shape_only` | `TIP` (8 phases) | `8,567` | `8` | `0.253 / 0.124` | `0.186 / 0.083` | `0.480 / 0.410` |
+| `shape_only` | `OTIP` (8 phases) | `8,567` | `8` | `0.211 / 0.128` | `0.167 / 0.084` | `0.460 / 0.406` |
+| `shape_only` | Combined `TIP+OTIP` | `17,134` | `15` | `0.259 / 0.179` | `0.151 / 0.084` | `0.335 / 0.292` |
+| `shape_only` | **`TIP` vs `OTIP`** | `17,134` | `2` | `0.139 / 0.149` | `0.127 / 0.092` | **`0.699 / 0.679`** |
+
+Unsupervised `k=4` shape clusters transfer zero-shot across leagues, providers, and sampling rates (`25 Hz → 10 Hz`) to capture macro possession/block state (`~70%` `TIP` vs `OTIP` purity vs `50%` chance), though not fine-grained 15-way tactical sub-phases.
+
+**Native camera-exit missingness & bias across all 16 tactical phases (`2.6×` spread):**
+
+| Poss | Phase | `n` | Missing % | Cov % (`≥3`) | `b_W` (m) | `b_L` (m) | `\|\|Δc\|\|₂` (m) | `p95` (m) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `TIP` | `transition` | `356` | **`44.7`** | `88.2` | `-4.28` | `-15.34` | `9.26` | **`19.29`** |
+| `OTIP` | `high_block` | `1,511` | **`41.0`** | `97.5` | `-5.58` | `-14.39` | `9.12` | `16.63` |
+| `TIP` | `quick_break` | `137` | **`39.5`** | `98.5` | `-5.74` | **`-17.48`** | **`9.38`** | `17.14` |
+| `OTIP` | `defending_transition` | `356` | `35.4` | `98.9` | `-4.90` | **`-17.52`** | `8.03` | `18.59` |
+| `TIP` | `build_up` | `1,511` | `33.4` | `99.3` | `-5.29` | `-14.40` | `7.93` | `15.55` |
+| `TIP` | `finish` | `1,810` | `31.4` | `99.2` | `-3.38` | `-13.99` | `6.84` | `15.16` |
+| `TIP` | `direct` | `341` | `30.3` | `96.5` | `-5.11` | `-9.71` | `6.24` | `15.32` |
+| `TIP` | `set_play` | `363` | `28.8` | `99.2` | `-3.89` | `-11.72` | `5.03` | `10.81` |
+| `OTIP` | `defending_quick_break` | `137` | `27.1` | `99.3` | `-5.55` | `-15.80` | `6.58` | `15.09` |
+| `OTIP` | `chaotic` | `954` | `26.3` | `99.0` | `-3.51` | `-9.31` | `4.99` | `12.12` |
+| `TIP` | `create` | `3,096` | `25.2` | `99.3` | `-3.81` | `-8.16` | `5.23` | `13.27` |
+| `OTIP` | `defending_direct` | `341` | `25.0` | `98.5` | `-2.71` | `-9.11` | `5.25` | `13.96` |
+| `TIP` | `chaotic` | `954` | `23.9` | `98.6` | `-3.09` | `-8.09` | `4.35` | `10.70` |
+| `OTIP` | `medium_block` | `3,096` | `23.7` | `98.0` | `-2.89` | `-5.95` | `4.10` | `11.01` |
+| `OTIP` | `defending_set_play` | `363` | **`17.9`** | `99.7` | `-1.73` | `-4.59` | **`2.14`** | `7.17` |
+| `OTIP` | `low_block` | `1,810` | **`17.0`** | `99.6` | `-2.24` | `-7.80` | `3.51` | `11.19` |
+
+Broadcast camera missingness is strongly **tactically non-random**: stretched, high-tempo phases (`transition`, `high_block`, `quick_break`, `defending_transition`) lose `35.4%–44.7%` of players with `-14.4` to `-17.5 m` trimmed length shrinkage, whereas compact phases (`low_block`, `defending_set_play`) lose only `17.0%–17.9%`.
+
+**`detected_only` vs. `const_vel` (`1.5 s`) vs. `EXTRAPOLATED` reference (pooled 3 matches):**
+
+| Method | Fill % | Variant | Cov % | `KM ARI` | `GMM ARI` | `dM_min` | `AUC_post` | `AUC_raw` | `AUC_dM` | `\|\|Δc\|\|₂` (m) | `p95` (m) |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `detected_only` | `0.0` | `full_raw` | `95.8` | `0.388` | `0.312` | `5.30` | `0.743` | `0.743` | `0.684` | `5.66` | `14.34` |
+| `detected_only` | `0.0` | `shape_only` | `96.3` | `0.315` | `0.235` | `5.11` | `0.709` | `0.709` | `0.663` | `5.66` | `14.34` |
+| `const_vel` (`1.5 s`) | `18.8` | `full_raw` | **`97.5`** | **`0.474`** | **`0.379`** | `4.85` | **`0.772`** | `0.738` | **`0.704`** | **`4.86`** | **`13.47`** |
+| `const_vel` (`1.5 s`) | `18.8` | `shape_only` | **`97.8`** | **`0.419`** | **`0.294`** | `4.64` | **`0.741`** | `0.705` | **`0.681`** | **`4.86`** | **`13.47`** |
+
+Bounded `const_vel` reproduces Phase 9's synthetic replay gains directly on **native** broadcast gaps (`KM ARI +0.086 / +0.104`, `||Δc||₂ -0.80 m`) while keeping `AUC_post` (`0.772 / 0.741`) and `AUC_dM` (`0.704 / 0.681`) elevated. *Explicit caveats:* the `EXTRAPOLATED` reference is provider-estimated, not independently verified ground truth, and `phases_of_play.csv` labels are SkillCorner Game Intelligence annotations rather than raw observations.
 
 ## 5. Limitations & Epistemic Distinctions
 

@@ -1,6 +1,44 @@
 # Project status
 
-Last updated 2026-12-22. Phase 8.6 complete (`fig5_real_camera_polygon_replay.png` + `docs/paper_draft.md` Section `4.7` integration).
+Last updated 2026-12-23. Phase 10.5 complete (`fig7_phase_missingness_and_const_vel.png` + `docs/paper_draft.md` Section `4.9` integration).
+
+## Completed (Phase 10.5)
+
+- Created `scripts/plot_phase10_figure.py` (Okabe-Ito palette matching `fig1–fig6`, 300 dpi) and generated `reports/figures/phase10/fig7_phase_missingness_and_const_vel.png` (`451.0 KiB`): Panel A (16-phase horizontal bar chart colored by `TIP`/`OTIP`, annotated with `b_L`, highlighting `2.6×` spread from `44.7%` to `17.0%`) and Panel B (`B1`/`B2` `detected_only` vs `const_vel 1.5 s` across `KM ARI`, `GMM ARI`, `AUC_post`, `AUC_dM`). Visually inspected via `read_file` — crisp labels, zero overlap.
+- Updated `docs/paper_draft.md` (status `Phases 0–10.5`, new **Section `4.9`**) with schema summary, zero-shot alignment table, 16-phase native missingness/bias table, `detected_only` vs `const_vel` vs `EXTRAPOLATED` table, `fig7` link, and explicit provider-estimate caveats.
+
+## Completed (Phase 10)
+
+- Created `scripts/run_phase10_skillcorner_phases.py` and saved `reports/phase10_skillcorner_phases.json` (`65.2 s`, `17,134` finite 1 Hz `camera_present` team-frames across `1996435` [`105×68 m`], `2015213` [`106×68 m`], `2017461` [`105×68 m`]). Zero-shot transfer from frozen Metrica `G1+G2` `k=4` models (`25 Hz → 10 Hz`) with explicit separation of `detected_only`, `const_vel` (`max_gap_s=1.5 s`), and provider `EXTRAPOLATED` upper-bound reference.
+- **Cluster-to-phase alignment (zero-shot Metrica → SkillCorner):**
+  - `TIP` vs `OTIP` purity: **`0.707`** (`full_raw` KM) / **`0.699`** (`shape_only` KM); `NMI = 0.135 / 0.139`.
+  - `TIP` (8 phases): `NMI = 0.247 / 0.253`, `ARI = 0.188 / 0.186`, `purity = 0.481 / 0.480`.
+  - `OTIP` (8 phases): `NMI = 0.181 / 0.211`, `ARI = 0.139 / 0.167`, `purity = 0.443 / 0.460`.
+  - Combined 15 active labels: `NMI = 0.245 / 0.259`, `ARI = 0.144 / 0.151`, `purity = 0.328 / 0.335`.
+- **Native camera-exit missingness is strongly tactically non-random (`2.6×` spread):**
+  - Highest missingness (stretched/fast phases): `TIP transition` (`44.7%`, `||Δc||=9.26 m`, `b_L=-15.34 m`, `cov=88.2%`), `OTIP high_block` (`41.0%`, `9.12 m`, `b_L=-14.39 m`), `TIP quick_break` (`39.5%`, `9.38 m`, `b_L=-17.48 m`), `OTIP defending_transition` (`35.4%`, `8.03 m`, `b_L=-17.52 m`), `TIP build_up` (`33.4%`, `7.93 m`, `b_L=-14.40 m`).
+  - Lowest missingness (compact phases): `OTIP low_block` (`17.0%`, `3.51 m`, `b_L=-7.80 m`), `OTIP defending_set_play` (`17.9%`, `2.14 m`, `b_L=-4.59 m`), `OTIP medium_block` (`23.7%`, `4.10 m`, `b_L=-5.95 m`).
+- **Native `const_vel` recovery confirmed (`18.8%` filled vs. `EXTRAPOLATED` ref):**
+  - `full_raw`: `KM ARI 0.388 → 0.474` (`+0.086`), `GMM ARI 0.312 → 0.379`, `cov 95.8% → 97.5%`, `||Δc|| 5.66 → 4.86 m` (`p95 14.34 → 13.47 m`), `AUC_post 0.743 → 0.772`, `AUC_dM 0.684 → 0.704`.
+  - `shape_only`: `KM ARI 0.315 → 0.419` (`+0.104`), `GMM ARI 0.235 → 0.294`, `cov 96.3% → 97.8%`, `AUC_post 0.709 → 0.741`, `AUC_dM 0.663 → 0.681`.
+
+## Completed (Phase 9.5)
+
+- Created `scripts/plot_phase9_figure.py` (Okabe-Ito palette matching `fig1–fig5`, 300 dpi) and generated `reports/figures/phase9/fig6_imputation_recovery_vs_provenance.png` (2×3 panel: `KM ARI` vs `Fill %`, Hungarian role flip rate %, and `AUC_post` vs `AUC_raw` across `edge_18m` & contiguous 10 Hz `camera_polygon`). Visually inspected and raised Panel C `ylim` to clear the `0.815` label from the legend.
+- Updated `docs/paper_draft.md` (status `Phases 0–9.5`, new **Section `4.8`**) with all 3 comparison tables (`rand_20`, `edge_18m`, contiguous `camera_polygon`), the `role_template` oracle-eligibility caveat, link to `fig6`, and core `DEC-008` provenance takeaway.
+
+## Completed (Phase 9)
+
+- Created `src/tactiq/imputation/` (`__init__.py`, `baselines.py`) implementing three read-only, non-destructive baselines preserving every `OBSERVED` coordinate untouched and tagging fills via `EstimateSource`:
+  - `temporal_linear_interpolation` (`max_gap_s=2.0 s`, strictly internal same-period, `INTERPOLATED`).
+  - `constant_velocity_extrapolation` (`max_gap_s=1.5 s`, forward same-period, `max_vel_baseline_gap_s=0.5 s`, `EXTRAPOLATED`).
+  - `role_template_fallback` (frozen `G1+G2` 10-role Hungarian offsets around observed `c_obs`, `MODEL_ESTIMATED`).
+- Added `tests/test_imputation.py` (gap caps, period isolation, zero mutation of `OBSERVED`, `EstimateSource` tagging, Period 2 rotation).
+- Created `scripts/run_phase9_imputation_eval.py` → `reports/phase9_imputation_eval.json` (`244.4 s`, full continuous 25 Hz `G3`, `seed=42`) across `rand_20` (`20.00%`), `edge_18m` (`32.64%`), and contiguous 10 Hz SkillCorner `camera_polygon` (`36.82%`).
+- **Key findings:**
+  - `rand_20` (short ~0.05 s optical flickers): `linear_interp` & `const_vel` recover `KM ARI = 0.997–1.000`, `||Δc|| = 0.00 m`, `flip ≤ 0.01%`; `role_template` collapses `full_raw` (`KM ARI = -0.001`, `dM_min = 83.46`) via velocity-teleport spikes.
+  - **Contiguous SkillCorner `camera_polygon` (`36.82%` drop):** `const_vel` (`25.2%` filled) is the clear honest winner — `KM ARI 0.254 → 0.357` (`full_raw`), `0.199 → 0.315` (`shape_only`), `||Δc|| 8.32 → 6.52 m`, `dy_world +2.67 → +2.11 m`, flips `37.93% → 29.44%`, while keeping `AUROC(miss_post) = 0.792 / 0.756`. `linear_interp` (`7.8%` filled) lifts `KM ARI` modestly (`0.283 / 0.229`).
+  - **Dangerous silent-failure proof (`role_template`):** On `edge_18m` (`100%` filled) and `camera_polygon` (`94.9%` filled), `role_template` destroys `full_raw` (`dM_min = 14.43` on `camera_polygon`), **artificially suppresses `shape_only` `dM_min` (`5.35 → 1.82` on `edge_18m`, `5.30 → 2.44` on `camera_polygon`)**, blinds `AUROC(miss_post)` (`0.500`), leaves `||Δc||` broken (`5.36 / 8.19 m`), and worsens role flips (`37.9 → 51.5% / 55.7%`).
 
 ## Completed (Phase 8.6)
 

@@ -211,3 +211,42 @@ Objective: generate a publication-ready 3-panel figure (`fig5`) from `reports/ph
 - Created `scripts/plot_phase8_figure.py` (Okabe-Ito palette matching `fig1–fig4`, 300 dpi) and generated `reports/figures/phase8/fig5_real_camera_polygon_replay.png` (`317.9 KiB`): Panel A (`KM ARI`, `full_raw` & `shape_only`), Panel B (`dy_world` bias vs. `||Δc||₂` p95 in meters), Panel C (still-observed Hungarian role flip rate %). Visually inspected via `read_file` with zero label overlap.
 - Updated `docs/paper_draft.md` (status `Phases 0–8.6`) with Section `4.7`, both compact comparison tables, link to `fig5_real_camera_polygon_replay.png`, Period 2 `dy_world` (`+3.26 m`) vs. oriented `dy` (`-0.04 m`) insight, and uncoupled panning-anticipation caveat (`42.45%` replayed vs. `25.13%–38.69%` native).
 - Updated `PROJECT_STATUS.md`. No commits or pushes performed; deep learning remains deferred.
+
+## 2026-12-22 — Phase 9: transparent missing-position imputation baselines (`src/tactiq/imputation/`)
+
+Objective: implement three non-destructive classical imputation baselines (`temporal_linear_interpolation`, `constant_velocity_extrapolation`, `role_template_fallback`) preserving `OBSERVED` coordinates and explicit `EstimateSource` masks, and evaluate recovery + uncertainty-monitor effects on full continuous 25 Hz Metrica `G3` EPTS (`rand_20`, `edge_18m`, contiguous 10 Hz SkillCorner `camera_polygon`).
+
+- Created `src/tactiq/imputation/{__init__,baselines}.py`, `tests/test_imputation.py` (`3/3` passed), and `scripts/run_phase9_imputation_eval.py` → `reports/phase9_imputation_eval.json` (`244.4 s`). Note: `role_template_fallback` used oracle clean-reference eligibility mask to measure an upper bound without guessing bench players.
+- Key verified findings:
+  - `rand_20` (`20.00%`, ~0.05 s i.i.d. flickers): `linear_interp` & `const_vel` (`100%` filled) achieve `KM ARI 0.997–1.000`, `||Δc|| = 0.00 m`, `flip ≤ 0.01%`; `role_template` destroys `full_raw` (`KM ARI = -0.001`, `dM_min = 83.46`).
+  - `edge_18m` (`32.64%`, long wide excursions): `linear_interp` fills `0.7%`; `const_vel` fills `10.1%` (`KM ARI 0.303→0.349`, `||Δc|| 5.46→4.97 m`, flips `37.91→35.03%`, `AUC_post = 0.815`); `role_template` fills `100%` (shape `KM ARI 0.287→0.424`) but drops `shape_only` `dM_min` `5.35→1.82` (hiding shift), blinds `AUC_post` (`0.500`), leaves `||Δc||=5.36 m`, and worsens flips (`51.49%`).
+  - Contiguous `camera_polygon` (`36.82%`, 10 Hz SkillCorner panning): `const_vel` (`25.2%` filled) wins honestly across every metric (`KM ARI 0.254→0.357` `full_raw`, `0.199→0.315` `shape_only`, `||Δc|| 8.32→6.52 m`, `dy_world +2.67→+2.11 m`, flips `37.93→29.44%`, `AUC_post = 0.792/0.756`). `role_template` (`94.9%` filled) ruins `full_raw` (`KM ARI 0.193`, `dM_min=14.43`), suppresses `shape_only` `dM_min` (`5.30→2.44`), blinds `AUC_post` (`0.500`), and worsens flips (`55.66%`).
+- Updated `PROJECT_STATUS.md`. No commits or pushes performed; deep learning remains deferred.
+
+## 2026-12-22 — Phase 9.5: imputation comparison figure (`fig6`) & paper draft integration
+
+Objective: generate a publication-ready 2×3 figure (`fig6`) from `reports/phase9_imputation_eval.json` and integrate Phase 9 into `docs/paper_draft.md`.
+
+- Created `scripts/plot_phase9_figure.py` (Okabe-Ito palette matching `fig1–fig5`, 300 dpi) and generated `reports/figures/phase9/fig6_imputation_recovery_vs_provenance.png`. Visual inspection caught Panel C (`edge_18m`) legend clipping the `0.815` label — raised `ylim` to `(0.35, 1.06)` and switched legend to `loc="upper center", ncol=2`, then re-verified.
+- Updated `docs/paper_draft.md` (status `Phases 0–9.5`) with Section `4.8` containing all 3 compact comparison tables (`rand_20`, `edge_18m`, contiguous `camera_polygon`), the `role_template` oracle-eligibility caveat, link to `fig6_imputation_recovery_vs_provenance.png`, and the core `DEC-008` provenance takeaway.
+- Updated `PROJECT_STATUS.md`. No commits or pushes performed; deep learning remains deferred.
+
+## 2026-12-22 — Phase 10: domain-label validation on native SkillCorner `phases_of_play.csv`
+
+Objective: validate zero-shot transfer of frozen Metrica `G1+G2` `k=4` models against SkillCorner's domain tactical phase labels (`TIP`/`OTIP`), measure phase-specific native camera-exit missingness and shape/centroid bias, and confirm bounded `const_vel` (`max_gap_s=1.5 s`) recovery on native `10 Hz` broadcast gaps across all 3 MIT-licensed matches (`1996435`, `2015213`, `2017461`).
+
+- Created `scripts/run_phase10_skillcorner_phases.py` → `reports/phase10_skillcorner_phases.json` (`65.2 s`; `17,134` finite 1 Hz `camera_present` team-frames; exact per-match pitch dims including `106×68 m` for `2015213`). Kept `detected_only`, `const_vel`, and provider `EXTRAPOLATED` upper-bound reference strictly separated.
+- Schema verified: `44` columns, `0` overlapping half-open `[frame_start, frame_end)` intervals, 8 `TIP` + 8 `OTIP` labels (`15` active combined labels in pooled 1 Hz sample — note `defending_quick_break`/`quick_break` rare).
+- Key findings:
+  - Zero-shot `G1+G2` KM alignment: `TIP` vs `OTIP` purity `0.707 / 0.699`; `TIP` 8-class `NMI=0.247 / 0.253`, `ARI=0.188 / 0.186`; `OTIP` 8-class `NMI=0.181 / 0.211`, `ARI=0.139 / 0.167`; combined 15-label `NMI=0.245 / 0.259`.
+  - Tactically non-random camera-exit missingness (`2.6×` spread): `TIP transition` (`44.7%`, `||Δc||=9.26 m`, `b_L=-15.34 m`), `OTIP high_block` (`41.0%`), `TIP quick_break` (`39.5%`, `b_L=-17.48 m`), and `OTIP defending_transition` (`35.4%`, `b_L=-17.52 m`) suffer far worse missingness and length shrinkage than `OTIP low_block` (`17.0%`, `3.51 m`) and `OTIP defending_set_play` (`17.9%`, `2.14 m`).
+  - Native `const_vel` (`18.8%` filled): `full_raw` `KM ARI 0.388→0.474`, `shape_only 0.315→0.419`, `||Δc|| 5.66→4.86 m` (`p95 14.34→13.47 m`), `AUC_post 0.743→0.772 / 0.709→0.741`, `AUC_dM 0.684→0.704 / 0.663→0.681`.
+- Updated `PROJECT_STATUS.md`. Caveat: `EXTRAPOLATED` reference is provider-estimated, not ground truth, and SkillCorner `phases_of_play` are Game Intelligence annotations. No commits or pushes performed.
+
+## 2026-12-23 — Phase 10.5: tactical-phase missingness figure (`fig7`) & paper draft integration
+
+Objective: generate a publication-ready two-panel figure (`fig7`) from `reports/phase10_skillcorner_phases.json` and integrate Phase 10 into `docs/paper_draft.md`.
+
+- Created `scripts/plot_phase10_figure.py` (Okabe-Ito palette matching `fig1–fig6`, 300 dpi) and generated `reports/figures/phase10/fig7_phase_missingness_and_const_vel.png` (`451.0 KiB`): Panel A (all 16 `TIP`/`OTIP` phases sorted by native missingness %, annotated with `b_L`, highlighting `2.6×` spread) and Panel B (`B1` `full_raw` / `B2` `shape_only` `detected_only` vs `const_vel 1.5 s`). Visually inspected via `read_file` — zero overlap.
+- Updated `docs/paper_draft.md` (status `Phases 0–10.5`) with Section `4.9` containing the schema summary, alignment table, 16-phase missingness/bias table, `detected_only` vs `const_vel` vs `EXTRAPOLATED` table, link to `fig7_phase_missingness_and_const_vel.png`, and explicit provider-estimate caveats.
+- Updated `PROJECT_STATUS.md`. No commits or pushes performed; deep learning remains deferred.
