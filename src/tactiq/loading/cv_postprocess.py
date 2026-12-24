@@ -96,6 +96,74 @@ def _merge_chain_components(n_slots: int, edges: list[tuple[int, int]]) -> list[
     return list(groups.values())
 
 
+@dataclass(frozen=True)
+class ShotBoundaryResult:
+    """Contiguous shot segmentation derived from per-frame histogram/luma signatures."""
+
+    shot_ids: np.ndarray  # [T] int32 (0-based contiguous shot index)
+    cut_indices: tuple[int, ...]  # frame indices where a new shot starts (t >= 1)
+    hist_correlations: np.ndarray  # [T] float64 (Pearson corr vs prev frame; 1.0 at t=0)
+    luma_diffs: np.ndarray  # [T] float64 (abs mean luma delta vs prev frame; 0.0 at t=0)
+
+
+def detect_shot_boundaries(
+    frame_hists: np.ndarray,
+    frame_luma_means: np.ndarray | None = None,
+    *,
+    hist_corr_thresh: float = 0.65,
+    luma_diff_thresh: float = 28.0,
+    min_shot_frames: int = 1,
+) -> ShotBoundaryResult:
+    """Segment a video sequence into contiguous shots from per-frame descriptors.
+
+    Marks a cut at frame `t >= 1` when either:
+      - Pearson correlation between normalized `frame_hists[t-1]` and `frame_hists[t]`
+        falls below `hist_corr_thresh`, OR
+      - `frame_luma_means` is provided and `|luma[t] - luma[t-1]| > luma_diff_thresh`.
+
+    Zero OpenCV dependency: works on any HSV/RGB/Lab histogram matrix `[T, B]`.
+    """
+    hists = np.asarray(frame_hists, dtype=np.float64)
+    if hists.ndim != 2 or hists.shape[0] == 0:
+        raise ValueError(f"frame_hists must have shape [T, B] with T > 0, got {hists.shape}")
+    n_t = hists.shape[0]
+    if frame_luma_means is not None:
+        luma = np.asarray(frame_luma_means, dtype=np.float64)
+        if luma.shape != (n_t,):
+            raise ValueError(f"frame_luma_means shape {luma.shape} != ({n_t},)")
+    else:
+        luma = None
+
+    corrs = np.ones(n_t, dtype=np.float64)
+    ldiffs = np.zeros(n_t, dtype=np.float64)
+    cuts: list[int] = []
+    last_cut = 0
+
+    centered = hists - hists.mean(axis=1, keepdims=True)
+    norms = np.linalg.norm(centered, axis=1)
+
+    for t in range(1, n_t):
+        denom = float(norms[t - 1] * norms[t])
+        corr = float(np.dot(centered[t - 1], centered[t]) / denom) if denom > 1e-12 else 1.0
+        corrs[t] = corr
+        ld = abs(float(luma[t] - luma[t - 1])) if luma is not None else 0.0
+        ldiffs[t] = ld
+        is_cut = (corr < hist_corr_thresh) or (luma is not None and ld > luma_diff_thresh)
+        if is_cut and (t - last_cut) >= min_shot_frames:
+            cuts.append(t)
+            last_cut = t
+
+    shot_ids = np.zeros(n_t, dtype=np.int32)
+    for k, c_idx in enumerate(cuts, start=1):
+        shot_ids[c_idx:] = k
+    return ShotBoundaryResult(
+        shot_ids=_freeze(shot_ids),
+        cut_indices=tuple(cuts),
+        hist_correlations=_freeze(corrs),
+        luma_diffs=_freeze(ldiffs),
+    )
+
+
 def stitch_tracklets(
     tracking: TrackingData,
     extras: BroadcastCVExtras,
@@ -108,6 +176,7 @@ def stitch_tracklets(
     appearance_weight: float = 0.0,
     max_appearance_dist: float | None = None,
     allow_unknown_cross_match: bool = False,
+    shot_ids: np.ndarray | None = None,
     n_passes: int = 3,
 ) -> tuple[TrackingData, BroadcastCVExtras, StitchReport]:
     """Deterministically merge fragmented, non-overlapping tracklets via Hungarian matching.
@@ -129,6 +198,11 @@ def stitch_tracklets(
     obs_orig = tracking.player_obs_status == ObservationStatus.OBSERVED
     ts = tracking.timestamps_s.astype(np.float64, copy=False)
     n_frames, n_slots_init = obs_orig.shape
+    shots: np.ndarray | None = None
+    if shot_ids is not None:
+        shots = np.asarray(shot_ids, dtype=np.int32)
+        if shots.shape != (n_frames,):
+            raise ValueError(f"shot_ids shape {shots.shape} != expected ({n_frames},)")
 
     # Track initial chains: each slot starts as its own singleton chain
     chains: list[list[int]] = [[i] for i in range(n_slots_init)]
@@ -193,6 +267,8 @@ def stitch_tracklets(
                     continue
                 if ends[i] >= starts[j]:
                     continue  # strict non-overlap
+                if shots is not None and int(shots[ends[i]]) != int(shots[starts[j]]):
+                    continue  # never merge identities across camera cuts
                 gap_s = float(ts[starts[j]] - t_end_i)
                 if gap_s <= 0.0 or gap_s > max_gap_s + 1e-12:
                     continue

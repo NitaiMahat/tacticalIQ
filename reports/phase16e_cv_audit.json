@@ -1,0 +1,29 @@
+{
+  "clip_id": "sample_clip_2_synthetic",
+  "n_frames": 600,
+  "n_track_slots": 131,
+  "sampling_rate_hz": 25.0,
+  "pitch_dims_m": [
+    105.0,
+    68.0
+  ],
+  "pitch_dimensions_source": "assumed",
+  "homography_valid_pct": 52.33333333333333,
+  "camera_present_pct": 52.33333333333333,
+  "mean_observed_tracks_per_valid_frame": 26.71656050955414,
+  "n_model_estimated_cells": 0,
+  "n_extrapolated_cells": 0,
+  "ball_observed_pct": 39.5,
+  "reproj_error_m_median": 0.0202,
+  "reproj_error_m_p95": 0.038349999999999995,
+  "reproj_error_px_median": 0.2095,
+  "reproj_error_px_p95": 0.3588999999999995,
+  "homography_flag_counts": {
+    "NO_HOMOGRAPHY": 286,
+    "DEGENERATE_DET": 0,
+    "LOW_INLIERS": 0,
+    "HIGH_REPROJ_ERROR": 0,
+    "TEAM_UNRESOLVED": 449,
+    "BALL_UNRESOLVED": 363
+  }
+}

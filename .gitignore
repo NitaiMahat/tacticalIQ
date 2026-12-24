@@ -16,11 +16,13 @@ Thumbs.db
 .vscode/
 .idea/
 data/raw/**
+data/derived/**
 data/interim/**
 data/processed/**
 data/external/**
 !data/**/
 !data/**/.gitkeep
+.agents/
 *.mp4
 *.avi
 *.mov

@@ -11,7 +11,9 @@ from tactiq.loading.broadcast_cv import (
 )
 from tactiq.loading.cv_postprocess import (
     DeadIdGuardResult,
+    ShotBoundaryResult,
     StitchReport,
+    detect_shot_boundaries,
     filter_imputation_to_internal_gaps,
     stitch_tracklets,
 )
@@ -24,9 +26,11 @@ __all__ = [
     "BroadcastCVExtras",
     "DeadIdGuardResult",
     "HomographyQualityFlag",
+    "ShotBoundaryResult",
     "SkillCornerExtras",
     "StitchReport",
     "compute_camera_polygon",
+    "detect_shot_boundaries",
     "filter_imputation_to_internal_gaps",
     "load_broadcast_cv_clip",
     "load_metrica_epts_match",

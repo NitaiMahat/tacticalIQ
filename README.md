@@ -1,50 +1,63 @@
-# TactIQ — AI Football Tactical Intelligence
+# TactIQ — Uncertainty-Aware Football Tactical Intelligence
 
-A research framework for discovering observable team-level tactical patterns from spatiotemporal football tracking data and eventually ordinary broadcast footage.
+A provenance-preserving Python research framework and broadcast computer vision pipeline for analyzing team-level tactical patterns from spatiotemporal football tracking data and single-camera broadcast video under partial observability.
 
-Broadcast observations are incomplete and noisy. Our candidate question asks which recurring patterns can be discovered and how reliably they can be recovered under partial observation. Classical baselines, measurable robustness and interpretable evidence guide the research.
+## Status (Phases 0–16E Complete)
 
-## Status
+- **23 tracking matches across 3 schemas:** Metrica Sports Sample Games 1–2 (legacy CSV, `25 Hz`), Metrica Game 3 (FIFA EPTS XML/TXT/JSON, `25 Hz`), and all `20/20` MIT-licensed SkillCorner Open Data A-League matches (`104×68`, `105×68`, `106×68 m`, `10 Hz` JSONL with native `is_detected` and `camera_polygon`; `118,794` camera-present `1 Hz` team-frames).
+- **Provenance-safe core (`DEC-008`):** Read-only dense NumPy `TrackingData` separating `ObservationStatus`, `ParticipationStatus`, and `EstimateSource` (`NONE`, `INTERPOLATED`, `EXTRAPOLATED`, `MODEL_ESTIMATED`), with sidecar isolation via `SkillCornerExtras` and `BroadcastCVExtras`.
+- **Empirical benchmark & manuscript:** Leave-one-match-out clustering (`k = 4`), Hungarian role matching, Mahalanobis vs. entropy OOD diagnostics, bounded imputation baselines, pure-NumPy heteroscedastic masked temporal MLP (`> 1.5 s` gaps), AR(1) correlated-noise and 5-seed robustness checks, **14 verified 300-dpi figures** (`fig1`–`fig14`), full monochrome academic paper ([`docs/paper_draft.md`](docs/paper_draft.md), [`docs/TactIQ_Paper.pdf`](docs/TactIQ_Paper.pdf), [`docs/TactIQ_Paper.html`](docs/TactIQ_Paper.html)), and [`docs/literature_review.md`](docs/literature_review.md) (`7` verified primary citations).
+- **End-to-end broadcast CV pipeline & demo:** `yolo11n.pt` + ByteTrack, HSV saturation jersey clustering, pitch-plane PyrLK homography, cut-gated Hungarian tracklet stitching, dead-ID boundary guarding, `2×2` tiled ball detection (`4.4% → 64.9%` directly `OBSERVED`; `96.1%` w/ sidecar bridges), synthetic camera-cut stress test (`P/R/F1 = 1.00`, `0` cross-cut slots), and an interactive Streamlit web app (`demo/app.py`) with browser-playable H.264 preview encoding.
+- **Validation:** `57/57` automated pytest tests passing; Ruff lint and format clean. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for full phase history.
 
-**Phases 0–14 complete — Ready for Stage 2 Commit (23-Match Corpus + Submission-Ready Paper Draft):**
-- **23 verified matches across 3 schemas:** Metrica Sports Sample Games 1–2 (legacy CSV, `25 Hz`), Metrica Game 3 (FIFA EPTS XML/TXT/JSON, `25 Hz`), and **all `20/20` SkillCorner Open Data A-League matches** (`104×68`, `105×68`, `106×68 m`, `10 Hz` JSONL with native `is_detected` & `camera_polygon`; `118,794` camera-present `1 Hz` team-frames).
-- **Provenance-safe core (`DEC-008`):** Read-only dense NumPy `TrackingData` separating `ObservationStatus`, `ParticipationStatus`, and `EstimateSource` (`NONE`, `INTERPOLATED`, `EXTRAPOLATED`, `MODEL_ESTIMATED`); SkillCorner extras kept separate in `SkillCornerExtras`.
-- **Benchmarks, figures & manuscript:** Spatial metrics, kinematics, quality flags, conservative `PlayState`, K-Means/GMM LOMO & masking benchmarks, Hungarian role matching, `const_vel`/`linear_interp`/`role_template` imputation baselines, 20-match SkillCorner `phases_of_play` validation with match-level 95% Student-*t* CIs, AR(1) jitter + 5-seed init variance, **9 publication-ready 300-dpi figures** (`fig1–fig9`), **`51/51` pytest tests**, Ruff clean, polished [`docs/paper_draft.md`](docs/paper_draft.md) (Abstract, Intro, streamlined Results, Conclusion & Future Work, Phases 3–13 Reproducibility Table), and [`docs/literature_review.md`](docs/literature_review.md) (`7` verified primary citations).
-- See [PROJECT_STATUS.md](PROJECT_STATUS.md) for detailed phase history. Deep learning and broadcast CV remain deferred to Stage 3.
+## Key Verified Findings
 
-## Planned architecture
+- **Tactically non-random missingness (`20/20` SkillCorner matches):** `3.34×` spread from `OTIP high_block` (`45.4 ± 2.9%`) to `OTIP defending_set_play` (`13.6 ± 2.7%`); `19/20` matches show near-side > far-side dropout (`+3.25 ± 0.85 pp`).
+- **Hidden perspective drift:** Replaying `102,919` real SkillCorner camera polygons onto unseen Metrica Game 3 induces `+3.26 ± 0.10 m` `dy_world` centroid drift (`p95 = 20.80 m`) masked by Period 2 orientation flipping.
+- **Regime-dependent uncertainty & provenance:** Predictive entropy fails under edge truncation (`AUROC = 0.364–0.502`), whereas Mahalanobis distance (`0.762–0.770`) and `missing_count` (`0.801–0.812`) detect errors. Bounded `const_vel (1.5 s)` improves `20/20` matches (`+0.086 ± 0.005` `full_raw` KM ARI, `AUC_post = 0.771`), whereas naive `role_template` filling blinds `AUC_post` (`0.500`).
+- **Multi-second modeling (`> 1.5 s`):** Pure-NumPy heteroscedastic MLP cuts held-out `OBSERVED`-only RMSE from `15.87 m` to `6.73 m` (with paired teammate translation `Δc_{0,t}` capturing `83.8%` of the gain).
+- **Real broadcast CV remediation (`sample_clip.mp4`, `30.0 s`, `1080p`):** Track slots `101 → 55`, trailing dead-ID fills `17,537 → 0`, ball `OBSERVED` `4.4% → 64.9%` (`717 → 263` `BALL_UNRESOLVED`).
 
-```mermaid
-flowchart TD
-    A[Broadcast footage] --> B[Detection and tracking]
-    B --> C[Camera calibration and pitch reconstruction]
-    C --> D[Standardized positional data]
-    T[Existing tracking datasets] --> D
-    D --> E[Spatial and temporal feature extraction]
-    E --> F[Tactical pattern discovery]
-    F --> G[Uncertainty-aware inference]
-    G --> H[Scouting intelligence]
+## Quickstart
+
+### 1. Environment & Tests
+Follow [docs/setup.md](docs/setup.md), then verify the local environment:
+
+```bash
+.venv/bin/ruff check .
+.venv/bin/ruff format --check .
+.venv/bin/pytest -v
 ```
 
-## Reproduce
+### 2. Interactive Streamlit Demo
+Launch the read-only showcase / live `.mp4` upload app (optional dependencies listed in [`demo/requirements_demo.txt`](demo/requirements_demo.txt)):
 
-Follow [environment setup](docs/setup.md), then run the download and audit commands there. Open [the exploration notebook](notebooks/01_data_exploration.ipynb).
+```bash
+.venv/bin/streamlit run demo/app.py
+```
+
+### 3. Export the Paper (HTML & PDF)
+Regenerate the monochrome academic manuscript with all 14 color figures embedded offline (requires Google Chrome locally):
+
+```bash
+.venv/bin/python scripts/export_paper.py
+```
 
 ## Data & Licensing
 
-- **Metrica Sports Sample Data (Games 1–3):** Anonymized tracking & events from [metrica-sports/sample-data](https://github.com/metrica-sports/sample-data) (commit `e706dd506b360d69d9d123d5b8026e7c0236bcd8`). Contains **no formal `LICENSE` file**; README requests attribution and responsible use. Redistribution and commercial terms remain unspecified.
-- **SkillCorner Open Data (all `20` matches):** 2024/2025 Australian A-League `10 Hz` broadcast tracking from [SkillCorner/opendata](https://github.com/SkillCorner/opendata) (commit `4340d274572876239c154c90bc507a9b3250a656`), **MIT License** (copyright notice & attribution required; tracking `.jsonl` hosted via Git LFS).
-- All raw datasets remain gitignored under `data/raw/` and SHA-256 verified against per-match `manifest.json` files.
+- **Metrica Sports Sample Data (Games 1–3):** Anonymized tracking and events from [metrica-sports/sample-data](https://github.com/metrica-sports/sample-data) (commit `e706dd506b360d69d9d123d5b8026e7c0236bcd8`). Contains **no formal `LICENSE` file**; README requests attribution and responsible use. Redistribution and commercial terms remain unspecified.
+- **SkillCorner Open Data (20/20 matches):** 2024/2025 Australian A-League `10 Hz` broadcast tracking from [SkillCorner/opendata](https://github.com/SkillCorner/opendata) (commit `4340d274572876239c154c90bc507a9b3250a656`), **MIT License** (copyright notice and attribution required; tracking `.jsonl` hosted via Git LFS).
+- **Local media & derived caches:** All raw datasets (`data/raw/`), generated CV/demo outputs (`data/derived/`), videos (`*.mp4`), and model weights (`*.pt`) are gitignored. Raw datasets are SHA-256 verified against per-match `manifest.json` files.
 
-## Repository
+## Repository Structure
 
-- `src/tactiq` package (`tracking`, `coordinates`, `loading/{metrica,metrica_epts,skillcorner}`, `metrics`, `quality`, `features`, `discovery`, `experiments`, `roles`, `imputation`, `visualization`)
-- `scripts` dataset acquisition, audits, Phase 3–13 experiments & `fig1–fig9` plotting
-- `data` gitignored raw source datasets (`metrica`, `skillcorner`) and derived outputs
-- `notebooks` interactive exploration (`01_data_exploration.ipynb`)
-- `tests` offline unit & real-data integration suite (`51` pytest tests)
-- `reports` audit reports, JSON experiment results & 300-dpi figures (`fig1–fig9`)
-- `research` living methodology, decisions (`DEC-001`–`DEC-008`), hypotheses & limitations
-- `docs` setup, architecture, paper draft (`paper_draft.md`), literature review (`literature_review.md`) & dev log
+- `src/tactiq/` — core package (`tracking`, `coordinates`, `loading/{metrica,metrica_epts,skillcorner,broadcast_cv,cv_postprocess}`, `metrics`, `quality`, `features`, `discovery`, `experiments`, `roles`, `imputation/{baselines,temporal_model}`, `visualization`)
+- `demo/` — Streamlit interactive product demo (`app.py`, `pipeline_runner.py`, `requirements_demo.txt`)
+- `scripts/` — dataset acquisition, Phase 3–16E experiments, plotting (`fig1`–`fig14`), and paper exporter (`export_paper.py`)
+- `tests/` — offline unit and real-data integration suite (`57` pytest tests)
+- `reports/` — JSON experiment artifacts, data audits, and 300-dpi figures (`fig1`–`fig14`)
+- `docs/` — architecture, setup, paper manuscript (`paper_draft.md`, `TactIQ_Paper.pdf`, `TactIQ_Paper.html`), literature review, and development log
+- `research/` — living research questions, decisions (`DEC-001`–`DEC-008`), hypotheses, and limitations
+- `notebooks/` — interactive exploration (`01_data_exploration.ipynb`)
 
-See [roadmap](ROADMAP.md), [research questions](research/research_questions.md), [decisions](research/decisions.md), [hypotheses](research/hypotheses.md), [limitations](research/limitations.md) and [architecture](docs/architecture.md). Limited matches, uncertain labels and camera-dependent missingness constrain generalization.
+See [ROADMAP.md](ROADMAP.md), [PROJECT_STATUS.md](PROJECT_STATUS.md), and [research/limitations.md](research/limitations.md) for constraints and open items.

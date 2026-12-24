@@ -1,0 +1,5 @@
+# Optional dependencies for the TactIQ interactive demo web app (`demo/app.py`).
+# Core scientific dependencies come from the repository's main `pyproject.toml`.
+# Broadcast CV live-upload mode additionally requires OpenCV, Ultralytics, PyTorch, and PyAV.
+streamlit>=1.40
+av>=12.0

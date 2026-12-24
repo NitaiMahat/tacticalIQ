@@ -12,6 +12,7 @@ from tactiq.imputation import constant_velocity_extrapolation
 from tactiq.loading import (
     HomographyQualityFlag,
     compute_camera_polygon,
+    detect_shot_boundaries,
     filter_imputation_to_internal_gaps,
     load_broadcast_cv_clip,
     project_pixel_points,
@@ -361,3 +362,68 @@ def test_stitch_tracklets_non_overlap_team_gate_and_dead_id_guard(tmp_path: Path
         assert np.all(g_src[: ix[0]] == EstimateSource.NONE)
         assert np.all(g_src[ix[-1] + 1 :] == EstimateSource.NONE)
         assert np.all(np.isnan(guarded.imputation.player_xy[ix[-1] + 1 :, s]))
+
+
+def test_shot_boundary_detection_and_cut_aware_stitching(tmp_path: Path) -> None:
+    # Two smooth shots with an abrupt cut at frame 5 (and gradual drift inside each shot)
+    h_shot0 = np.array([10.0, 2.0, 1.0, 0.5, 0.1, 0.0])
+    h_shot1 = np.array([0.1, 0.2, 1.0, 3.0, 9.0, 12.0])
+    hists = np.vstack(
+        [h_shot0 + 0.05 * i for i in range(5)] + [h_shot1 + 0.05 * i for i in range(5)]
+    )
+    luma = np.array([120, 121, 122, 121, 120, 125, 124, 126, 125, 124], dtype=np.float64)
+    shots = detect_shot_boundaries(hists, luma, hist_corr_thresh=0.65, luma_diff_thresh=28.0)
+    assert shots.cut_indices == (5,)
+    assert np.array_equal(shots.shot_ids, np.array([0, 0, 0, 0, 0, 1, 1, 1, 1, 1], dtype=np.int32))
+    assert not shots.shot_ids.flags.writeable
+
+    # Identical-position same-team tracklets separated by frame 5 cut MUST NOT merge!
+    h_ok = _affine_pixel_to_pitch_h()
+    frames = []
+    for f in range(10):
+        tracks = []
+        if f <= 1:
+            tracks.append(
+                {"track_id": "s0_a", "team_id": "home", "pitch_xy": [0.0, 0.0], "is_detected": True}
+            )
+        elif 3 <= f <= 4:
+            tracks.append(
+                {"track_id": "s0_b", "team_id": "home", "pitch_xy": [0.3, 0.0], "is_detected": True}
+            )
+        elif 5 <= f <= 8:
+            tracks.append(
+                {"track_id": "s1_a", "team_id": "home", "pitch_xy": [0.4, 0.0], "is_detected": True}
+            )
+        frames.append(
+            {
+                "frame_id": f,
+                "timestamp_s": f * 0.1,
+                "period": 1,
+                "homography_px_to_pitch": h_ok,
+                "reproj_error_m": 0.1,
+                "reproj_error_px": 1.0,
+                "homography_inliers": 10,
+                "tracks": tracks,
+            }
+        )
+    cp = tmp_path / "cut_clip.json"
+    cp.write_text(
+        json.dumps(
+            {
+                "clip_id": "cut_test",
+                "fps": 10.0,
+                "image_width": 1280,
+                "image_height": 720,
+                "frames": frames,
+            }
+        ),
+        encoding="utf-8",
+    )
+    tr, ex = load_broadcast_cv_clip(cp)
+    st_tr, _st_ex, rep = stitch_tracklets(
+        tr, ex, max_gap_s=2.0, max_speed_mps=9.5, max_merge_cost_m=12.0, shot_ids=shots.shot_ids
+    )
+    # Only s0_a + s0_b (same shot 0) merge; s1_a (shot 1) stays strictly isolated!
+    assert rep.n_merges == 1
+    assert st_tr.n_players == 2
+    assert rep.n_overlapping_pairs_after == 0
