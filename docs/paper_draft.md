@@ -1,7 +1,7 @@
 # Uncertainty-Aware Tactical Pattern Discovery Under Partial Observability: A Provenance-Preserving Benchmark on Football Tracking Data
 
 **Nitai Mahat**  
-nitaimahat24@gmail.com
+nitaimahat24@augustana.edu
 
 ---
 
