@@ -31,6 +31,7 @@ if str(ROOT) not in sys.path:
 from demo.pipeline_runner import (
     annotate_video_frame,
     detect_compute_device,
+    has_soccana_weights,
     render_annotated_preview,
     run_tactiq_demo_pipeline,
 )
@@ -121,6 +122,7 @@ def _read_annotated_frame_rgb(
     frame_entry: dict[str, Any],
     *,
     shot_id: int | None,
+    team_colors_hex: dict[str, str] | None = None,
     show_unknown: bool,
     show_labels: bool,
 ) -> np.ndarray | None:
@@ -138,6 +140,7 @@ def _read_annotated_frame_rgb(
             bgr,
             frame_entry,
             shot_id=shot_id,
+            team_colors_hex=team_colors_hex,
             show_unknown=show_unknown,
             show_labels=show_labels,
         )
@@ -151,6 +154,7 @@ def _draw_pitch_plot(
     pitch_length_m: float,
     pitch_width_m: float,
     *,
+    team_colors_hex: dict[str, str] | None = None,
     show_unknown: bool,
     show_labels: bool,
     show_interp_ball: bool,
@@ -170,12 +174,15 @@ def _draw_pitch_plot(
     fig, ax = pitch.draw(figsize=(7.6, 5.0))
     fig.patch.set_facecolor("#ffffff")
 
-    styles = {
+    colors = team_colors_hex or {}
+    default_styles = {
         "team_white": ("#ffffff", COLOR_NAVY, "team_white (OBSERVED)", 125),
         "team_lime": (COLOR_GREEN, "#0f3d2e", "team_lime (OBSERVED)", 125),
+        "team_a": (colors.get("team_a", COLOR_BLUE), COLOR_NAVY, "team_a (OBSERVED)", 125),
+        "team_b": (colors.get("team_b", COLOR_VERMILION), "#111827", "team_b (OBSERVED)", 125),
         "unknown": ("#94a3b8", "#1e293b", "unknown / ref / GK", 88),
     }
-    grouped: dict[str, list[dict[str, Any]]] = {"team_white": [], "team_lime": [], "unknown": []}
+    grouped: dict[str, list[dict[str, Any]]] = {}
     for trk in frame.get("tracks", []):
         xy = trk.get("pitch_xy")
         if xy is None or len(xy) != 2:
@@ -183,7 +190,11 @@ def _draw_pitch_plot(
         tid = trk.get("team_id") or "unknown"
         grouped.setdefault(tid, []).append(trk)
 
-    for tid in ("team_white", "team_lime", "unknown"):
+    ordered_teams = [k for k in ("team_white", "team_lime", "team_a", "team_b") if k in grouped]
+    if "unknown" in grouped:
+        ordered_teams.append("unknown")
+
+    for tid in ordered_teams:
         if tid == "unknown" and not show_unknown:
             continue
         pts = grouped.get(tid, [])
@@ -191,7 +202,9 @@ def _draw_pitch_plot(
             continue
         xs = np.array([float(p["pitch_xy"][0]) + half_l for p in pts])
         ys = np.array([float(p["pitch_xy"][1]) + half_w for p in pts])
-        fc, ec, lbl, size = styles[tid]
+        fc, ec, lbl, size = default_styles.get(
+            tid, (COLOR_BLUE, COLOR_NAVY, f"{tid} (OBSERVED)", 120)
+        )
         ax.scatter(xs, ys, s=size, c=fc, edgecolors=ec, linewidths=1.4, zorder=4, label=lbl)
         if show_labels:
             for p, px, py in zip(pts, xs, ys, strict=True):
@@ -288,9 +301,16 @@ def _render_tab_video_and_pitch(
 
     # Live DEC-008 provenance badge strip
     tracks = frame.get("tracks", [])
-    n_w = sum(1 for t in tracks if t.get("team_id") == "team_white")
-    n_l = sum(1 for t in tracks if t.get("team_id") == "team_lime")
-    n_u = sum(1 for t in tracks if t.get("team_id") not in ("team_white", "team_lime"))
+    team_colors_hex = clip_data.get("team_colors_hex")
+    t_counts: dict[str, int] = {}
+    for t in tracks:
+        tid = t.get("team_id") or "unknown"
+        t_counts[tid] = t_counts.get(tid, 0) + 1
+    n_u = t_counts.pop("unknown", 0)
+    count_summary = " / ".join(
+        f"{v}{k.replace('team_', '')[:1].upper()}" for k, v in sorted(t_counts.items())
+    )
+    count_badge = f"{count_summary} / {n_u}U" if count_summary else f"{n_u}U"
     h_valid = frame.get("homography_px_to_pitch") is not None and bool(
         frame.get("camera_present", False)
     )
@@ -311,7 +331,7 @@ def _render_tab_video_and_pitch(
             st.badge("BALL_UNRESOLVED", icon=":material/help:", color="red")
         if n_u > 0:
             st.badge(f"TEAM_UNRESOLVED ({n_u})", icon=":material/group:", color="gray")
-        st.badge(f"{n_w}W / {n_l}L / {n_u}U", color="blue")
+        st.badge(count_badge, color="blue")
         if shot_id is not None:
             st.badge(f"Shot {shot_id}", color="primary")
         if rep_m is not None:
@@ -326,6 +346,7 @@ def _render_tab_video_and_pitch(
                 frame_idx,
                 frame,
                 shot_id=shot_id,
+                team_colors_hex=team_colors_hex,
                 show_unknown=show_unknown,
                 show_labels=show_labels,
             )
@@ -351,6 +372,7 @@ def _render_tab_video_and_pitch(
             frame,
             float(clip_data.get("pitch_length_m", 105.0)),
             float(clip_data.get("pitch_width_m", 68.0)),
+            team_colors_hex=team_colors_hex,
             show_unknown=show_unknown,
             show_labels=show_labels,
             show_interp_ball=show_interp_ball,
@@ -611,6 +633,10 @@ def main() -> None:
             icon=":material/memory:",
             color="green" if device in ("mps", "cuda") else "gray",
         )
+        if has_soccana_weights():
+            st.badge("Pitch calibrator: Soccana 29-KP", icon=":material/grid_on:", color="blue")
+        else:
+            st.badge("Pitch calibrator: weights missing", icon=":material/warning:", color="red")
         st.divider()
 
         mode = st.radio(
